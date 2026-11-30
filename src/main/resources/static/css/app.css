@@ -41,3 +41,8 @@ body{line-height:1.5;-webkit-font-smoothing:antialiased}button,input,select,text
 .report-filters label{margin:0;min-width:150px}.sale-actions{white-space:nowrap}.sale-actions a+a{margin-left:10px}
 .product-picker{flex:2;min-width:0}.product-picker input,.product-picker select{width:100%}.product-picker .search-status{display:block;margin-top:6px;color:var(--muted)}
 .sales-filters{gap:10px}.sales-filters label{min-width:140px;flex:1}.sales-filters input,.sales-filters select{width:100%}
+.product-picker{position:relative}.product-results{position:absolute;z-index:20;top:70px;left:0;right:0;max-height:260px;overflow-y:auto;background:var(--white);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0002}
+.product-results[hidden]{display:none}.product-option{display:block;width:100%;padding:13px 15px;text-align:left;border:0;border-bottom:1px solid var(--line);background:var(--white);color:var(--text);cursor:pointer;font:inherit;white-space:normal}
+.product-option:hover,.product-option[aria-selected=true]{background:var(--mint)}.product-option[aria-disabled=true]{color:var(--muted);cursor:not-allowed}.sales-history{margin-top:24px}.sales-history summary{cursor:pointer;color:var(--green);font-weight:600;margin:12px 0}.sales-history .table-scroll{max-height:320px;overflow:auto}.sales-history thead{position:sticky;top:0;z-index:1}
+
+.sale-panel{overflow:visible}.sale-line{align-items:flex-start}.sale-line>button{margin-top:24px}

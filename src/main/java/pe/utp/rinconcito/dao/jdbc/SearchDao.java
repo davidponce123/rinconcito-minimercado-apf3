@@ -34,8 +34,8 @@ public class SearchDao {
         SELECT p.id_producto AS id,p.nombre AS name,p.precio AS price,c.nombre AS category,
           s.stock_actual AS stock FROM producto p JOIN categoria c USING(id_categoria)
           JOIN v_stock s USING(id_producto)
-        WHERE p.estado=true AND p.nombre ILIKE ? ESCAPE '!' AND s.stock_actual>0
-        ORDER BY lower(p.nombre),p.id_producto LIMIT 20
+        WHERE p.estado=true AND p.nombre ILIKE ? ESCAPE '!'
+        ORDER BY (s.stock_actual>0) DESC,lower(p.nombre),p.id_producto LIMIT 20
         """,
         pattern(q));
   }

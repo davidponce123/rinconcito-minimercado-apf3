@@ -6,41 +6,113 @@ function addRow(className) {
   copy.querySelectorAll('select').forEach(select => select.selectedIndex = 0);
   const picker = copy.querySelector('.product-picker');
   if (picker) {
-    picker.querySelector('select').replaceChildren(new Option('Escribe al menos 3 letras', ''));
-    picker.querySelector('.search-status').textContent = 'Busca por nombre; solo productos activos con stock.';
+    initializePicker(picker);
+    picker.querySelector('.search-status').textContent = 'Busca y selecciona un producto.';
   }
   document.querySelector('#lines').appendChild(copy);
   updateOrderTotal();
 }
 
-// Consulta acotada: espera al tecleo y descarta respuestas de búsquedas anteriores.
+// Un único campo por producto; el ID solo se fija al elegir una sugerencia.
 const productSearches = new WeakMap();
+let pickerSequence = 0;
+function initializePicker(picker) {
+  const input = picker.querySelector('.product-search');
+  const list = picker.querySelector('.product-results');
+  list.id = 'product-results-' + (++pickerSequence);
+  list.replaceChildren();
+  list.hidden = true;
+  input.setAttribute('aria-controls', list.id);
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+  input.setCustomValidity('Busca y selecciona un producto de la lista.');
+}
+function closePicker(picker) {
+  picker.querySelector('.product-results').hidden = true;
+  const input = picker.querySelector('.product-search');
+  input.setAttribute('aria-expanded', 'false');
+  input.removeAttribute('aria-activedescendant');
+}
+document.querySelectorAll('.product-picker').forEach(initializePicker);
 document.addEventListener('input', event => {
   if (!event.target.matches('.product-search')) return;
   const input = event.target;
   const picker = input.closest('.product-picker');
-  const select = picker.querySelector('select');
+  const list = picker.querySelector('.product-results');
   const status = picker.querySelector('.search-status');
   const previous = productSearches.get(input);
   if (previous) { clearTimeout(previous.timer); previous.controller.abort(); }
   const state = { controller: new AbortController() };
   productSearches.set(input, state);
+  picker.querySelector('[name="productId"]').value = '';
+  input.setCustomValidity('Selecciona un producto de los resultados.');
+  list.replaceChildren();
+  closePicker(picker);
   const q = input.value.trim();
-  select.replaceChildren(new Option('Selecciona un resultado', ''));
   status.textContent = q.length < 3 ? 'Escribe al menos 3 letras.' : 'Buscando…';
   if (q.length < 3) return;
   state.timer = setTimeout(async () => {
     try {
-      const response = await fetch('products?q=' + encodeURIComponent(q), {signal:state.controller.signal, headers:{Accept:'application/json'}});
+      const url = new URL(picker.dataset.searchUrl, location.origin);
+      url.searchParams.set('q', q);
+      const response = await fetch(url, {signal:state.controller.signal, cache:'no-store', headers:{Accept:'application/json'}});
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('search');
       const products = await response.json();
       if (productSearches.get(input) !== state || !input.isConnected) return;
-      products.forEach(p => select.add(new Option(`${p.name} · S/ ${Number(p.price).toFixed(2)} · Stock ${p.stock} · ${p.category}`, p.id)));
-      status.textContent = products.length ? `${products.length} resultados${products.length === 20 ? '; precisa el nombre para encontrar más' : ''}. Selecciona un producto.` : 'Sin productos disponibles con ese nombre.';
+      products.forEach((p, index) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'product-option';
+        option.id = list.id + '-' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+        option.setAttribute('aria-disabled', String(p.stock <= 0));
+        option.tabIndex = -1;
+        option.textContent = `${p.name} · S/ ${Number(p.price).toFixed(2)} · ${p.stock > 0 ? 'Stock ' + p.stock : 'Sin stock'}`;
+        option.addEventListener('click', () => {
+          if (p.stock <= 0) return;
+          picker.querySelector('[name="productId"]').value = p.id;
+          input.value = p.name;
+          input.setCustomValidity('');
+          status.textContent = `S/ ${Number(p.price).toFixed(2)} · Stock ${p.stock} · ${p.category}`;
+          closePicker(picker);
+          input.focus();
+        });
+        list.append(option);
+      });
+      list.hidden = products.length === 0;
+      input.setAttribute('aria-expanded', String(products.length > 0));
+      status.textContent = products.length ? `${products.length} coincidencias. Elige un producto${products.length === 20 ? ' o precisa el nombre' : ''}.` : 'No se encontraron productos activos con ese nombre.';
     } catch (error) {
       if (error.name !== 'AbortError' && productSearches.get(input) === state) status.textContent = 'No se pudo buscar. Reintenta o vuelve a iniciar sesión.';
     }
   }, 300);
+});
+document.addEventListener('keydown', event => {
+  if (!event.target.matches('.product-search')) return;
+  const input = event.target;
+  const picker = input.closest('.product-picker');
+  const list = picker.querySelector('.product-results');
+  if (event.key === 'Escape') { closePicker(picker); return; }
+  if (list.hidden) return;
+  const options = [...list.querySelectorAll('[aria-disabled="false"]')];
+  let index = options.findIndex(o => o.id === input.getAttribute('aria-activedescendant'));
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!options.length) return;
+    index = event.key === 'ArrowDown' ? (index + 1) % options.length : (index <= 0 ? options.length - 1 : index - 1);
+    options.forEach((o, i) => o.setAttribute('aria-selected', String(i === index)));
+    input.setAttribute('aria-activedescendant', options[index].id);
+    options[index].scrollIntoView({block:'nearest'});
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    if (index >= 0) options[index].click();
+  } else if (event.key === 'Tab') closePicker(picker);
+});
+document.addEventListener('click', event => {
+  document.querySelectorAll('.product-picker').forEach(picker => {
+    if (!picker.contains(event.target)) closePicker(picker);
+  });
 });
 function removeRow(button) {
   const group = button.closest('.line');

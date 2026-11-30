@@ -1,42 +1,12 @@
-<!doctype html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org">
-
-<head><script th:src="@{/js/theme.js}"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Historial de ventas | Rinconcito</title>
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-<link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"></head>
-
-<body>
-    <header class="topbar"><a class="brand" th:href="@{/dashboard}"><span class="brand-symbol">R</span>Rinconcito
-            <small>MINIMERCADO</small></a>
-        <div class="user"><span th:text="${currentUser.name}">Usuario</span>
-            <form method="post" th:action="@{/logout}"><input type="hidden" th:name="${_csrf.parameterName}"
-                    th:value="${_csrf.token}"><button class="logout">Salir</button></form>
-        </div>
-    </header>
-    <div class="layout">
-        <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
-        <main>
-            <div class="eyebrow">SISTEMA / HISTORIAL DE VENTAS</div>
-            <div class="heading">
-                <div>
-                    <h1>Historial de ventas</h1>
-                    <p>Documentos pagados, detalles históricos y totales.</p>
-                </div>
-            </div>
-            <div class="alert success" th:if="${success}" th:text="${success}"></div>
-            <div class="alert error" th:if="${error}" th:text="${error}"></div>
-<div class="sales-toolbar"><a th:href="@{/sales/new}" class="btn primary">＋ Nueva venta</a><a th:if="${isAdmin}" class="btn" th:href="@{/reports(type='sales',q=${q},category=${category},from=${from},to=${to})}">Ver reporte</a></div>            <section class="panel">
-                <h2>Ventas registradas</h2>
+<section class="panel sales-history" th:fragment="history" xmlns:th="http://www.thymeleaf.org" id="sales-history">
+                <div class="panel-title"><h2>Historial reciente</h2><a th:if="${isAdmin}" class="btn mini" th:href="@{/reports(type='sales',q=${q},category=${category},from=${from},to=${to})}">Ver reporte</a></div><details th:open="${!#strings.isEmpty(q) or category > 0 or from != null or to != null}"><summary>Filtrar historial</summary>
 <form method="get" th:action="@{/sales}" class="report-filters sales-filters">
 <label>Nombre del producto<input type="search" name="q" maxlength="80" th:value="${q}" placeholder="Ejemplo: leche"></label>
 <label>Categoría<select name="category"><option value="0">Todas</option><option th:each="c:${categories}" th:value="${c.id}" th:selected="${c.id == category}" th:text="${c.name}"></option></select></label>
 <label>Desde<input type="date" name="from" th:value="${from}"></label>
 <label>Hasta<input type="date" name="to" th:value="${to}"></label>
 <button class="btn">Buscar ventas</button><a class="btn secondary" th:href="@{/sales}">Limpiar</a>
-</form><p class="hint">25 ventas por página. El nombre y la categoría buscan productos incluidos en la venta; el total corresponde a la venta completa.</p>
+</form></details><p class="hint">25 ventas por página. El nombre y la categoría buscan productos incluidos en la venta; el total corresponde a la venta completa.</p>
                 <table>
                     <thead>
                         <tr>
@@ -59,11 +29,3 @@
                     </tbody>
                 </table><div class="actions"><a class="btn mini" th:if="${page > 0}" th:href="@{/sales(page=${page-1},q=${q},category=${category},from=${from},to=${to})}">← Anterior</a><span th:text="|Página ${page+1}|"></span><a class="btn mini" th:if="${more}" th:href="@{/sales(page=${page+1},q=${q},category=${category},from=${from},to=${to})}">Siguiente →</a></div>
             </section>
-            <footer>Rinconcito Minimercado · Implementación académica APF3 · Seguridad y transacciones del lado del
-                servidor</footer>
-        </main>
-    </div>
-    <script th:src="@{/js/app.js}"></script>
-</body>
-
-</html>

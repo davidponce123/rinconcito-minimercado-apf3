@@ -30,6 +30,27 @@ import pe.utp.rinconcito.service.*;
 @AutoConfigureMockMvc
 class ApplicationFlowIntegrationTest {
   @Test
+  void salesOpensSingleProductFieldWithHistoryBelowForBothRoles() throws Exception {
+    for (String role : List.of("admin", "caja")) {
+      var session = login(role);
+      for (String path : List.of("/sales", "/sales/new")) {
+        var result =
+            mvc.perform(get(path).session(session))
+                .andExpect(status().isOk())
+                .andExpect(view().name("sale-form"))
+                .andReturn();
+        String html =
+            result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(html.contains("role=\"combobox\""));
+        assertTrue(html.contains("data-search-url=\"/sales/products\""));
+        assertFalse(html.contains("Producto disponible"));
+        assertFalse(html.contains("<select name=\"productId\""));
+        assertTrue(html.indexOf("Historial reciente") > html.indexOf("Confirmar venta"));
+      }
+    }
+  }
+
+  @Test
   void legacyReceiptGetsAutomaticGuideAndCannotBeConfirmedTwice() throws Exception {
     var session = login("admin");
     String token = UUID.randomUUID().toString();
@@ -105,15 +126,18 @@ class ApplicationFlowIntegrationTest {
         "UPDATE producto SET estado=false WHERE id_producto=3; INSERT INTO"
             + " ajuste_inventario(id_producto,cantidad,id_usuario,motivo,id_venta) SELECT"
             + " id_producto,10,1,'Datos sintéticos',1 FROM producto WHERE id_producto>1 AND"
-            + " id_producto<>4");
+            + " id_producto<>5001");
     assertEquals(20, searches.available("lec").size());
     assertTrue(searches.available("le").isEmpty());
     assertTrue(
         searches.available("Leche prueba 2").stream()
             .noneMatch(r -> ((Number) r.get("id")).longValue() == 3));
     assertTrue(
-        searches.available("Leche prueba 3").stream()
-            .noneMatch(r -> ((Number) r.get("id")).longValue() == 4));
+        searches.available("Leche prueba 5000").stream()
+            .anyMatch(
+                r ->
+                    ((Number) r.get("id")).longValue() == 5001
+                        && ((Number) r.get("stock")).longValue() == 0));
     assertTrue(searches.available("%_' OR 1=1 --").isEmpty());
     assertEquals(5000, products.countMatching("leche", 2));
     assertEquals(0, products.countMatching("leche", 1));

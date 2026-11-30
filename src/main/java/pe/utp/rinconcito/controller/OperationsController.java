@@ -68,13 +68,13 @@ public class OperationsController {
     model.addAttribute("from", from);
     model.addAttribute("to", to);
     model.addAttribute("page", page);
-    return "sales";
+    model.addAttribute("requestId", java.util.UUID.randomUUID());
+    return "sale-form";
   }
 
   @GetMapping("/sales/new")
-  public String salesForm(Model m) {
-    m.addAttribute("requestId", java.util.UUID.randomUUID());
-    return "sale-form";
+  public String salesForm(Model m, Principal actor) {
+    return sales(m, actor, "", 0, null, null, 0);
   }
 
   @GetMapping("/sales/products")
