@@ -42,7 +42,7 @@ class ApplicationFlowIntegrationTest {
         String html =
             result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(html.contains("role=\"combobox\""));
-        assertTrue(html.contains("data-search-url=\"/sales/products\""));
+        assertTrue(html.contains("data-search-url=\"/api/products/search\""));
         assertFalse(html.contains("Producto disponible"));
         assertFalse(html.contains("<select name=\"productId\""));
         assertTrue(html.indexOf("Historial reciente") > html.indexOf("Confirmar venta"));
@@ -128,7 +128,7 @@ class ApplicationFlowIntegrationTest {
             + " id_producto,10,1,'Datos sintéticos',1 FROM producto WHERE id_producto>1 AND"
             + " id_producto<>5001");
     assertEquals(20, searches.available("lec").size());
-    assertTrue(searches.available("le").isEmpty());
+    assertTrue(searches.available("l").isEmpty());
     assertTrue(
         searches.available("Leche prueba 2").stream()
             .noneMatch(r -> ((Number) r.get("id")).longValue() == 3));
@@ -171,13 +171,13 @@ class ApplicationFlowIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("Anular venta")))
         .andExpect(model().attribute("items", org.hamcrest.Matchers.hasSize(25)));
-    mvc.perform(get("/sales/products").session(login("caja")).param("q", "le"))
+    mvc.perform(get("/api/products/search").session(login("caja")).param("q", "l"))
         .andExpect(status().isOk())
         .andExpect(content().json("[]"));
-    mvc.perform(get("/sales/products").session(login("caja")).param("q", "lec"))
+    mvc.perform(get("/api/products/search").session(login("caja")).param("q", "lec"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(20));
-    mvc.perform(get("/sales/products").param("q", "lec")).andExpect(redirectedUrl("/login"));
+    mvc.perform(get("/api/products/search").param("q", "lec")).andExpect(redirectedUrl("/login"));
   }
 
   @Test

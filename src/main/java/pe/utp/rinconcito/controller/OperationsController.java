@@ -77,13 +77,6 @@ public class OperationsController {
     return sales(m, actor, "", 0, null, null, 0);
   }
 
-  @GetMapping("/sales/products")
-  @ResponseBody
-  public List<java.util.Map<String, Object>> availableProducts(
-      @RequestParam(defaultValue = "") String q) {
-    return search.available(q);
-  }
-
   @PostMapping("/sales")
   public String sell(
       @RequestParam List<Long> productId,

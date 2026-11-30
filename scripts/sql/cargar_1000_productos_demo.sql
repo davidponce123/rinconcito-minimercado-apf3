@@ -5,6 +5,11 @@
 -- Ejecutar en pgAdmin -> Query Tool de la base rinconcito de pruebas.
 
 BEGIN;
+DO $$ BEGIN
+ IF current_database() NOT LIKE 'rinconcito_test_%' THEN
+   RAISE EXCEPTION 'Solo se permite cargar demos en rinconcito_test_*';
+ END IF;
+END $$;
 
 INSERT INTO categoria(nombre, descripcion) VALUES
 ('Demo Abarrotes', 'Categoría ficticia para ensayos'),

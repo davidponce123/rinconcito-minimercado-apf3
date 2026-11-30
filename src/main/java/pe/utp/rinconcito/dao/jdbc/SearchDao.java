@@ -28,14 +28,19 @@ public class SearchDao {
 
   public List<Map<String, Object>> available(String value) {
     String q = text(value);
-    if (q.length() < 3) return List.of();
+    if (q.length() < 2) return List.of();
     return jdbc.queryForList(
         """
+        WITH candidatos AS MATERIALIZED (
+          SELECT id_producto,nombre,precio,id_categoria FROM producto
+          WHERE estado=true AND nombre ILIKE ? ESCAPE '!'
+          ORDER BY lower(nombre),id_producto LIMIT 20
+        )
         SELECT p.id_producto AS id,p.nombre AS name,p.precio AS price,c.nombre AS category,
-          s.stock_actual AS stock FROM producto p JOIN categoria c USING(id_categoria)
-          JOIN v_stock s USING(id_producto)
-        WHERE p.estado=true AND p.nombre ILIKE ? ESCAPE '!'
-        ORDER BY (s.stock_actual>0) DESC,lower(p.nombre),p.id_producto LIMIT 20
+          COALESCE((SELECT s.stock_actual FROM v_stock s
+                    WHERE s.id_producto=p.id_producto),0) AS stock
+        FROM candidatos p JOIN categoria c USING(id_categoria)
+        ORDER BY lower(p.nombre),p.id_producto
         """,
         pattern(q));
   }

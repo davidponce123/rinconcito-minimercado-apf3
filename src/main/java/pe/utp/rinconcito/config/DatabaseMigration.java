@@ -48,9 +48,10 @@ public class DatabaseMigration implements InitializingBean {
         apply(connection, 1, "schema.sql", !existing);
         apply(connection, 2, "migracion_14_a_15.sql", true);
         apply(connection, 3, "migracion_mejoras_final.sql", true);
+        apply(connection, 4, "migracion_busqueda_remota.sql", true);
         connection.commit();
         log.info(
-            "Base de datos lista: esquema versión 3; migraciones confirmadas antes de"
+            "Base de datos lista: esquema versión 4; migraciones confirmadas antes de"
                 + " InitialAdmin");
       } catch (Exception error) {
         connection.rollback();

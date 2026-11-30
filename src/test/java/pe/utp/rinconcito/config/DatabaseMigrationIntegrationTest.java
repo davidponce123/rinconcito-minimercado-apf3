@@ -71,7 +71,7 @@ class DatabaseMigrationIntegrationTest {
   void newDatabaseAndRepeatedStartup() throws Exception {
     run();
     run();
-    assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM pedido", Integer.class));
     assertNotNull(
         jdbc.queryForObject("SELECT to_regclass('auditoria_cambio')::text", String.class));
@@ -144,6 +144,6 @@ class DatabaseMigrationIntegrationTest {
     }
     jdbc.update("UPDATE schema_migration SET checksum='alterado' WHERE version=3");
     assertThrows(IllegalStateException.class, this::run);
-    assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
+    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
   }
 }

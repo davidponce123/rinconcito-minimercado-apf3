@@ -49,8 +49,8 @@ document.addEventListener('input', event => {
   list.replaceChildren();
   closePicker(picker);
   const q = input.value.trim();
-  status.textContent = q.length < 3 ? 'Escribe al menos 3 letras.' : 'Buscando…';
-  if (q.length < 3) return;
+  status.textContent = q.length < 2 ? 'Escribe al menos 2 letras.' : 'Buscando…';
+  if (q.length < 2) return;
   state.timer = setTimeout(async () => {
     try {
       const url = new URL(picker.dataset.searchUrl, location.origin);
@@ -86,7 +86,7 @@ document.addEventListener('input', event => {
     } catch (error) {
       if (error.name !== 'AbortError' && productSearches.get(input) === state) status.textContent = 'No se pudo buscar. Reintenta o vuelve a iniciar sesión.';
     }
-  }, 300);
+  }, 240);
 });
 document.addEventListener('keydown', event => {
   if (!event.target.matches('.product-search')) return;
@@ -117,6 +117,10 @@ document.addEventListener('click', event => {
 function removeRow(button) {
   const group = button.closest('.line');
   if (!group || group.parentElement.children.length === 1) return;
+  group.querySelectorAll('.product-search').forEach(input => {
+    const state = productSearches.get(input);
+    if (state) { clearTimeout(state.timer); state.controller.abort(); }
+  });
   group.remove();
   updateOrderTotal();
 }

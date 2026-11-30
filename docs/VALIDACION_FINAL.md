@@ -53,3 +53,34 @@ Verificación Windows: `mvn -Dtest=ExcelTableTest,ReportsControllerTest,ReportsP
 Sustituye la presentación anterior: Ventas abre Nueva venta y muestra el historial compacto debajo, con filtros desplegables. Producto es un único campo con sugerencias desde tres letras, selección con ratón/flechas/Enter, precio y stock; no permite confirmar texto sin seleccionar un resultado. Los productos activos sin stock aparecen deshabilitados y los disponibles tienen prioridad. Ruta de consulta y versiones de recursos explícitas evitan rutas relativas incorrectas y recursos anteriores en caché. Producto y Cantidad alineados; permisos, CSRF y transacciones conservados.
 
 Validación: `mvn clean package`, 147 pruebas aprobadas (0 fallos, errores u omitidas), incluido volumen de 5 000 registros y vista para ambos roles. Navegador local: búsqueda desde tres letras, selección por clic/teclado en líneas independientes, validación de selección, venta #5 de dos productos por S/ 13.50 visible inmediatamente en el historial; cajero sin acciones administrativas y acceso directo rechazado. PostgreSQL del clon confirmó venta VIGENTE y stock 7/9; persistencia comprobada tras reiniciar. Alineación revisada visualmente y empaquetado final exitoso después del ajuste CSS. Base original intacta; sin nuevas dependencias, Python, commit, push ni despliegue. La comprobación remota en Railway corresponde a la publicación posterior del usuario.
+
+## Búsqueda remota y ensayo de escala — 30 de noviembre de 2026
+
+Esta actualización sustituye el umbral de tres letras: **dos caracteres, debounce de 240 ms, cancelación por línea y máximo 20 productos activos**. El endpoint `/api/products/search` pasa por `ProductLookupController`, `ProductLookupService` y `SearchDao` con parámetros JDBC; `/sales/products` queda como alias compatible. `SessionFilter` permite la consulta solo a ADMIN/CAJERO activos y autenticados. Nueva venta no invoca `products.all()`; conserva el formulario único, historial inferior, requestId, CSRF, stock, precios históricos y transacciones. Añadir una línea limpia selección/resultados y quitarla cancela su solicitud. Se reutilizan las variables CSS actuales para ambos temas, sin incorporar el CSS blanco fijo ni Spring Security del ZIP.
+
+La consulta limita primero los candidatos y calcula el stock de esos 20, conservando `v_stock` y sus ajustes. La nueva migración automática **4** añade únicamente un índice parcial de ordenación de productos activos. No se ejecutó ni incorporó la antigua `MIGRACION_ESCALA_1M.sql`: su proyección/triggers de stock no contemplan los ajustes actuales. No se modificaron los tres scripts ya aplicados. Antes de publicar: respaldo restaurable de producción y ventana de actualización; crear el índice puede bloquear escrituras durante su construcción. No necesita extensiones PostgreSQL ni nuevas variables/dependencias. Los scripts de estrés nunca deben ejecutarse en Railway.
+
+### Medición local reproducible
+
+Windows, Java 25, PostgreSQL 18, equipo con aproximadamente 16 GiB RAM (2.9 GiB libres al comenzar). Base aislada `rinconcito_test_final`, esquema aleatorio `stress_*` eliminado al terminar. Carga incremental de productos e inventarios, consultas JDBC a través del servicio real. Siete muestras por búsqueda después de un calentamiento; tiempos en ms, sin incluir HTTP, renderizado ni los 240 ms de espera del navegador. No representan un SLA ni el máximo de capacidad del servidor.
+
+| Productos | Buscar «le»: mediana / máximo | Sin coincidencias: mediana / máximo | 4 clientes, búsqueda + venta: mediana / máximo | Tablas e índices MiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 000 | 1.55 / 1.69 | 0.49 / 0.64 | 9.58 / 119.81 | 1.0 |
+| 10 000 | 4.63 / 5.81 | 3.19 / 3.71 | 17.51 / 26.84 | 3.5 |
+| 100 000 | 45.30 / 48.46 | 25.77 / 29.31 | 90.44 / 121.02 | 28.0 |
+| 1 000 000 | 408.64 / 414.57 | 594.54 / 633.30 | 576.53 / 610.85 | 273.5 |
+
+También se probaron términos selectivos, subcadenas y caracteres SQL tratados literalmente. A un millón, la búsqueda selectiva más lenta observada fue 683.84 ms. El índice ayuda a ordenar, pero `ILIKE '%texto%'` aún puede recorrer muchos registros: no se promete búsqueda constante ni carga concurrente ilimitada. Se midieron 36 ventas reales por servicios transaccionales, incluidos 8 trabajos con 4 hilos por volumen, cuatro reintentos con requestId sin duplicados y stock final 40 desde 80 unidades. Nueva conexión confirmó persistencia y precio histórico. Registro de venta + reintento a un millón: 4.74 ms (una muestra). Heap Java usado observado 44.0–52.8 MiB, comprometido 68 MiB: no es RSS total ni pico de PostgreSQL/SO. CSV y planes EXPLAIN locales ignorados en `.local/escala-resultados.csv` y `.local/escala-plan-*.txt`.
+
+Reproducir el ensayo optativo con PowerShell (JDK/Maven configurados):
+
+```powershell
+./scripts/pruebas-integracion.ps1 -MavenGoals @('test','-Dtest=ProductScaleIntegrationTest','-Drinconcito.stress=true')
+```
+
+El ejecutor inicia su propio clúster local y no lee `.env`. `GENERAR_DATOS_STRESS_1M_SOLO_PRUEBAS.sql` valida base `rinconcito_test_*`, esquema `stress_*` y volumen permitido; `PERFILAR_CONSULTAS.sql` contiene EXPLAIN de lectura. El demo de 1 000 productos conserva su comportamiento y ahora rechaza bases fuera del prefijo de pruebas.
+
+Navegador con `mvn spring-boot:run`, clon local: búsqueda desde dos letras, clic/teclado, líneas independientes, clonación limpia, quitar línea y rechazo de texto no seleccionado; ADMIN y CAJERO, modo claro/oscuro. Venta #6 de dos líneas por S/ 9.00 guardada; PostgreSQL confirmó estado VIGENTE y existencias 6/8. Base original y producción intactas. Sin commit, push o despliegue.
+
+Resultado final: `mvn clean package` **BUILD SUCCESS**, 152 pruebas aprobadas y 1 ensayo optativo omitido en la regresión habitual; ese ensayo de escala se ejecutó por separado y aprobó junto con las 4 pruebas de SessionFilter. Total: **153 casos distintos verificados**, sin fallos pendientes. Incluye regresión de Excel, migraciones nuevas/existentes, edición/anulación, permisos, duplicados y stock. El volumen de ventas del ensayo de catálogo fue 36; la regresión adicional conserva el escenario de 5 000 ventas. No se probó un millón de ventas ni la capacidad de todos los módulos con un millón de registros.

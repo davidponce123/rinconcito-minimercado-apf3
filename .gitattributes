@@ -1,2 +1,3 @@
 # Conservar los bytes LF originales de esta migración ya aplicada.
 src/main/resources/db/migracion_mejoras_final.sql text eol=lf
+src/main/resources/db/migracion_busqueda_remota.sql text eol=lf
