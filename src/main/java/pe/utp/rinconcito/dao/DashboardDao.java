@@ -1,9 +1,8 @@
-
 package pe.utp.rinconcito.dao;
 
 public interface DashboardDao {
 
-    int activeProducts();
+  int activeProducts();
 
-    int todaySales();
+  int todaySales();
 }

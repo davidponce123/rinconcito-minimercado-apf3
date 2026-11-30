@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-  <head>
+  <head><script th:src="@{/js/theme.js}"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Baja rotación | Rinconcito</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" />
-  </head>
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"></head>
   <body>
     <header class="topbar">
       <a class="brand" th:href="@{/dashboard}"
@@ -13,7 +13,7 @@
         <small>MINIMERCADO</small></a
       >
       <div class="user">
-        <span th:text="${#authentication.name}">Usuario</span>
+        <span th:text="${currentUser.name}">Usuario</span>
         <form method="post" th:action="@{/logout}">
           <input
             type="hidden"

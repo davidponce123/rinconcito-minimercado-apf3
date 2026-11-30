@@ -34,3 +34,8 @@ Thumbs.db
 .classpath
 .project
 .settings/
+.local/
+*.dump
+*.dump.*
+*.backup
+backups/

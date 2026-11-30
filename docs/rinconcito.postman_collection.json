@@ -1,0 +1,581 @@
+{
+  "info": {
+    "name": "Rinconcito — aceptación local",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Solo entorno de pruebas. Completar usuario/clave en variables locales de Postman y mantener cookie jar activo. No exportar secretos. Las redirecciones están activadas: el resultado final esperado es200. Cambiar orderId al ID creado. Ejecutar individualmente los POST; para probar idempotencia reutilizar requestId desactivando su prerequest. Para comprobar cajero, iniciar con esa cuenta y esperar403 en rutas ADMIN."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "csrf",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "supplierId",
+      "value": "1"
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "orderId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Abrir login y obtener CSRF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              "const match=pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/); if(match) pm.collectionVariables.set('csrf',match[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Iniciar sesión (seguir redirecciones)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "username",
+              "value": "{{username}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              "const match=pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/); if(match) pm.collectionVariables.set('csrf',match[1]);"
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Panel y CSRF autenticado",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/dashboard"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              "const match=pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/); if(match) pm.collectionVariables.set('csrf',match[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Productos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/products"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usuarios solo ADMIN",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/users"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Proveedores",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/suppliers?q="
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pedidos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recepciones",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/receipts"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventario",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/inventory"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vista previa ventas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/reports?type=sales"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pedido de 5 a 1.50 (IDs de datos sintéticos)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/orders",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "requestId",
+              "value": "{{requestId}}",
+              "type": "text"
+            },
+            {
+              "key": "supplierId",
+              "value": "{{supplierId}}",
+              "type": "text"
+            },
+            {
+              "key": "productId",
+              "value": "{{productId}}",
+              "type": "text"
+            },
+            {
+              "key": "quantity",
+              "value": "5",
+              "type": "text"
+            },
+            {
+              "key": "price",
+              "value": "1.50",
+              "type": "text"
+            },
+            {
+              "key": "note",
+              "value": "Prueba Postman",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recepción parcial",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/orders/{{orderId}}/receive",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "requestId",
+              "value": "{{requestId}}",
+              "type": "text"
+            },
+            {
+              "key": "productId",
+              "value": "{{productId}}",
+              "type": "text"
+            },
+            {
+              "key": "quantity",
+              "value": "2",
+              "type": "text"
+            },
+            {
+              "key": "expiry",
+              "value": "",
+              "type": "text"
+            },
+            {
+              "key": "close",
+              "value": "true",
+              "type": "text"
+            },
+            {
+              "key": "note",
+              "value": "Prueba parcial",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Venta",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sales",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            },
+            {
+              "key": "requestId",
+              "value": "{{requestId}}",
+              "type": "text"
+            },
+            {
+              "key": "productId",
+              "value": "{{productId}}",
+              "type": "text"
+            },
+            {
+              "key": "quantity",
+              "value": "1",
+              "type": "text"
+            },
+            {
+              "key": "payment",
+              "value": "EFECTIVO",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazo sin CSRF",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sales",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(403));",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Salud sin detalles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Excel inventario",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/reports/inventory.xlsx"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cerrar sesión",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/logout",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Estado esperado',()=>pm.expect(pm.response.code).to.eql(200));",
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('requestId',pm.variables.replaceIn('{{$guid}}')); "
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# Validación local — 28 de noviembre de 2026
+
+Implementación comprobada en `feature/mejoras-proyecto-final`, sin commit, push, merge ni despliegue.
+
+| Comprobación ejecutada | Resultado |
+| --- | --- |
+| `mvn test` con PostgreSQL aislado | 123 pruebas aprobadas, ninguna omitida; posteriormente se añadió la regresión de datos visibles del panel y reportes. |
+| `mvn clean package` final | **133 pruebas, 0 fallos, 0 errores, 0 omitidas; BUILD SUCCESS**. Log `.local/final-build.log`, 14:55:42 de Lima. |
+| Empaquetado después del ajuste CSS móvil | `mvn -DskipTests package`, BUILD SUCCESS. Sin cambios de lógica posteriores a la suite completa. |
+| `mvn spring-boot:run` y `.env` real | Arranque local en puerto 8080 y autenticación correcta. Los diez módulos administrativos respondieron HTTP 200. Migración automática antes de InitialAdmin, sin comandos SQL manuales. |
+| Migraciones PostgreSQL | Base nueva, versión de 14 tablas, adopción de migración manual, reinicio, arranques concurrentes, protección de checksum y reversión íntegra ante error. |
+| Respaldo local previo | `pg_dump -Fc`, checksum y restauración real en otra base, antes de migrar la base original. Copia fuera del repositorio en `Documents/Rinconcito-respaldos/rinconcito-20261128-131300.dump`; punto restaurado `rinconcito_restore_20261128131301`. |
+| Conservación de la base real | Se mantuvieron el usuario existente y los conteos previos de productos/ventas. Tres versiones registradas, sin duplicación al reiniciar. Las operaciones de ensayo se hicieron en un clon separado. |
+| Navegador: administrador | Alta de categoría/producto/proveedor, búsqueda de proveedor, precio, deshabilitación/reactivación, mínimos por categoría/producto; pedido de 13 × 1.50 = 19.50; recepción 5 + 8 complementaria; edición 8 → 7 y anulación; ingreso sin pedido de 10; venta de 3, edición a 2 y anulación. Edición/deshabilitación/reactivación de cajero. |
+| Navegador: cajero | Inicio/cierre de sesión, menú restringido, venta de 13 por S/ 52.00, historial propio, inventario de 2 y alerta en el mínimo; rechazo de sobreventa y de acceso directo a Usuarios/edición de venta. |
+| Usuarios y seguridad | Alta de cuenta sintética por formulario HTTP con CSRF; sesiones, roles, CSRF, desactivación, BCrypt y último administrador cubiertos por pruebas. Sin Spring Security. Las pruebas de navegador no cambiaron contraseñas reales. |
+| Reportes | Cinco vistas previas con datos reales comprobadas. Excel descargado desde navegador, abierto como XLSX y contrastado: YAPE y valor numérico 52. El panel excluye anuladas y las celdas de reportes ya no quedan vacías. |
+| Baja rotación | Escenario sintético de 45 días, 4 unidades y valor 20; decisión registrada desde navegador y confirmada en SQL. |
+| Persistencia | Después de detener y reiniciar el proceso, continuaron las dos ventas (una anulada), stock de 2 y las tres versiones de esquema. PostgreSQL confirmó 4 ajustes y 18 eventos de auditoría. |
+| Interfaz | Paleta clara y logotipo conservados, iconos SVG, menú activo, modo oscuro persistente tras recarga, ojo de contraseña sin envío del formulario. Vista estrecha de 390 px comprobada sin desbordamiento general; tablas con desplazamiento propio. Página de acceso denegado integrada al tema. |
+| Preparación Git | `.env`, `.local`, logs, artefactos y respaldos excluidos; sin credenciales locales en archivos publicables; `git diff --check` sin errores. |
+
+El JAR está en `target/rinconcito-apf3-0.3.0-SNAPSHOT.jar`. Logs y datos sintéticos están excluidos de Git. Se detuvieron los servidores de aplicación iniciados para las verificaciones; PostgreSQL local permanece disponible.
+
+Para producción: **respaldar y ensayar restauración antes de actualizar**, comprobar permisos del usuario de BD para crear/alterar el esquema y las variables `DB_URL`, `DB_USER`, `DB_PASSWORD`, `PORT` y `SESSION_COOKIE_SECURE`. El arranque realiza las migraciones; no ejecutarlas manualmente. Ver [Operación y mantenimiento](OPERACION_Y_MANTENIMIENTO.md). Railway no fue modificado ni probado remotamente. Postman quedó preparado, sin ejecución desde su cliente; no se realizó prueba de carga ni escaneo integral de vulnerabilidades.
+## Eliminación administrativa verificada
+
+- Productos: confirmación previa; eliminación transaccional si no hay referencias y desactivación si existe historial de ventas, pedidos, recepciones, movimientos, ajustes o baja rotación. Auditoría del administrador responsable.
+- Ventas y recepciones: anulación con confirmación y motivo; conserva los documentos y compensa el stock. Rechaza retirar unidades ya consumidas y evita duplicar ajustes por solicitudes repetidas.
+- Nueve casos adicionales de integración con PostgreSQL: eliminación sin historial, seis tipos de referencias, prohibición al cajero incluso mediante POST con CSRF válido y anulación con conservación del historial. Suite completa: 133 aprobadas.
+- Navegador sobre el clon local: cancelar la confirmación deja el producto activo; aceptarla desactiva el producto con historial. Anular ingreso de 10 con stock 2 fue rechazado. Anular venta de 13 y luego ese ingreso dejó stock 5. PostgreSQL confirmó ajustes +13/−10, seis movimientos originales conservados y las tres auditorías del administrador.
+- Cajero: sin acceso a Productos ni acciones de edición/anulación; accesos directos rechazados. Eliminación física del producto sin referencias cubierta por integración HTTP/SQL; en navegador se comprobó la rama de desactivación.
+- Sin cambios adicionales de esquema, dependencias, Spring Security, commit, push o Railway. La base original no recibió datos de ensayo.

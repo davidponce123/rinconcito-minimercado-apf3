@@ -1,56 +1,66 @@
 package pe.utp.rinconcito.controller;
 
-import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static pe.utp.rinconcito.security.TestSessions.*;
+
+import java.util.*;
+import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.utp.rinconcito.config.SecurityConfig;
+import pe.utp.rinconcito.dao.IdentityDao;
+import pe.utp.rinconcito.domain.SessionUser;
+import pe.utp.rinconcito.service.ReportService;
 
-import java.util.List;
-import java.util.Map;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
-/** Comprueba paginación y protección del nuevo centro de reportes. */
 @WebMvcTest(ReportsPreviewController.class)
 @Import(SecurityConfig.class)
 class ReportsPreviewControllerTest {
-    @Autowired MockMvc mvc;
-    @MockitoBean JdbcTemplate jdbc;
+  @Autowired MockMvc mvc;
+  @MockitoBean IdentityDao identities;
+  @MockitoBean ReportService reports;
 
-    @Test void inventoryShowsOnlyPageOf25AndTotalCount() throws Exception {
-        when(jdbc.queryForObject("SELECT COUNT(*) FROM v_stock", Long.class))
-                .thenReturn(1000L);
-        when(jdbc.queryForList(anyString(),eq(25),eq(0)))
-                .thenReturn(List.of(Map.of("id_producto",1L,"nombre","Arroz",
-                        "stock_actual",5L,"stock_minimo",3L)));
+  @BeforeEach
+  void setup() {
+    when(identities.active(anyLong()))
+        .thenAnswer(
+            i -> {
+              long id = i.getArgument(0);
+              return Optional.of(
+                  new SessionUser(id, id == 1 ? "admin" : "cajero", id == 1 ? "ADMIN" : "CAJERO"));
+            });
+  }
 
-        mvc.perform(get("/reports").with(user("admin").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(view().name("reports-preview"))
-                .andExpect(model().attribute("totalRows",1000L))
-                .andExpect(model().attribute("pages",40L));
-        verify(jdbc).queryForList(anyString(),eq(25),eq(0));
-    }
+  @Test
+  void previewRendersDataAndStoresSnapshot() throws Exception {
+    when(reports.read(eq("sales"), any(), any())).thenReturn(ReportsControllerTest.data("sales"));
+    mvc.perform(get("/reports").param("type", "sales").with(user("admin").roles("ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(view().name("reports-preview"))
+        .andExpect(model().attributeExists("snapshot", "report", "items"))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("<td>EFECTIVO</td>")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("<td>YAPE</td>")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("<td>0.20</td>")));
+  }
 
-    @Test void invalidDateRangeDoesNotTouchDatabase() throws Exception {
-        mvc.perform(get("/reports").with(user("admin").roles("ADMIN"))
-                .param("type","sales").param("from","2026-10-28").param("to","2026-10-01"))
-                .andExpect(status().isOk())
-                .andExpect(model().attributeExists("error"));
-        verifyNoInteractions(jdbc);
-    }
+  @Test
+  void invalidRangeIsExplained() throws Exception {
+    when(reports.read(anyString(), any(), any()))
+        .thenThrow(new IllegalArgumentException("Rango inválido"));
+    mvc.perform(get("/reports").with(user("admin").roles("ADMIN")))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Rango inválido")));
+  }
 
-    @Test void cashierCannotAccessPreview() throws Exception {
-        mvc.perform(get("/reports").with(user("cashier").roles("CAJERO")))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(jdbc);
-    }
+  @Test
+  void cashierCannotAccessPreview() throws Exception {
+    mvc.perform(get("/reports").with(user("cajero").roles("CAJERO")))
+        .andExpect(status().isForbidden());
+    verifyNoInteractions(reports);
+  }
 }

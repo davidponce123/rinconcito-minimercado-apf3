@@ -1,20 +1,19 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html xmlns:th="http://www.thymeleaf.org">
 <body>
 <!-- Barra lateral unica: se reutiliza en todas las paginas con th:replace. -->
 <aside th:fragment="sidebar">
     <div class="aside-label">OPERACIONES</div>
     <nav aria-label="Navegacion principal">
-        <a th:href="@{/dashboard}">◫ Panel de inicio</a>
-        <a th:href="@{/sales}">▣ Ventas</a>
-        <a th:href="@{/inventory}">◈ Inventario</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/products}">▤ Productos</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/users}">♙ Usuarios</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/suppliers}">▧ Proveedores</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/slow-moving}">↘ Baja rotación</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/receipts}">◧ Recepciones</a>
-        <a sec:authorize="hasRole('ADMIN')" th:href="@{/reports}">▤ Reportes</a>
+        <a th:href="@{/dashboard}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Panel de inicio</a>
+        <a th:href="@{/sales}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg> Ventas</a>
+        <a th:href="@{/inventory}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10"/></svg> Inventario</a>
+        <a th:if="${isAdmin}" th:href="@{/products}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg> Productos</a>
+        <a th:if="${isAdmin}" th:href="@{/users}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg> Usuarios</a>
+        <a th:if="${isAdmin}" th:href="@{/suppliers}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7l9-4 9 4v14M1 21h22M8 21v-7h8v7M8 9h1m6 0h1"/></svg> Proveedores</a>
+        <a th:if="${isAdmin}" th:href="@{/slow-moving}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 7 7 4-4 7 9m-7 0h7v-7"/></svg> Baja rotación</a>
+        <a th:if="${isAdmin}" th:href="@{/orders}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg> Pedidos</a><a th:if="${isAdmin}" th:href="@{/receipts}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v7h16v-7M12 3v13m-5-5 5 5 5-5"/></svg> Recepciones</a>
+        <a th:if="${isAdmin}" th:href="@{/reports}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg> Reportes</a>
     </nav>
     <div class="sidebar-foot">Proyecto Integrador I<br>Avance Final 3</div>
 </aside>

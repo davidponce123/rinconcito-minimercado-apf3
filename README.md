@@ -1,251 +1,96 @@
-# Rinconcito Minimercado — APF3
+# Rinconcito Minimercado — mejora integral APF3
 
-Sistema web de gestión de ventas e inventario desarrollado para el Curso Integrador I.
+Aplicación académica de ventas, pedidos, recepciones e inventario. Conserva el proyecto existente y sus datos históricos. Rama de trabajo: `feature/mejoras-proyecto-final`.
 
-El proyecto permite administrar productos, categorías, ventas, recepción de mercadería, inventario, usuarios y reportes.
+## Tecnologías
 
-## 1. Tecnologías utilizadas
+Java 25, Spring Boot 3.5.16, Spring MVC, Thymeleaf, PostgreSQL, JDBC/DAO y Maven. Sin Spring Security: sesiones HTTP, filtro de roles, CSRF y BCrypt independiente `at.favre.lib:bcrypt:0.10.2`.
 
-- **Java 25**
-- **Spring Boot 3.5.16**
-- **Spring MVC y Thymeleaf**
-- **Spring Security**
-- **Spring JDBC / DAO**
-- **PostgreSQL**
-- **Maven**
-- **JUnit 5 y Mockito**
-- **Visual Studio Code**
+- Apache POI 5.4.0: archivos XLSX reales.
+- Commons Lang3 3.18.0: validación y normalización de textos.
+- Guava 33.4.0-jre: precondiciones existentes.
+- SLF4J/Logback: eventos y rotación; versión administrada por Spring Boot.
+- Actuator/Micrometer: salud y métricas básicas.
+- JUnit 5, Mockito, MockMvc y PostgreSQL aislado: pruebas.
 
-El proyecto funciona localmente en Windows y no requiere Docker.
+Se actualizó Lang3 para corregir CVE-2025-48924; véase [aviso oficial Apache](https://svn.apache.org/repos/infra/websites/production/commons/content/proper/commons-lang/security.html). No se afirma ausencia de otras vulnerabilidades. `.github/dependabot.yml` prepara revisiones Maven; no se activó ningún servicio remoto ni se ejecutó un escáner CVE completo.
 
-## 2. Requisitos previos
+## Instalación local
 
-Antes de ejecutar el sistema, instalar:
+Requisitos: JDK25, Maven, PostgreSQL activo (probado con 18) y una base creada. Copiar `.env.example` a `.env` si todavía no existe. **No se necesitan comandos SQL manuales.**
 
-1. JDK 25 o posterior.
-2. Apache Maven.
-3. PostgreSQL y pgAdmin 4.
-4. Visual Studio Code con las extensiones para Java y Spring Boot.
-5. Git.
-
-Verificar Java y Maven desde PowerShell:
+Antes de actualizar una base existente, crear un respaldo verificado. En Windows:
 
 ```powershell
-java -version
-mvn -version
-git --version
+.\scripts\backup-local.ps1 -VerifyRestore
 ```
 
-Java debe utilizar la versión 25 o superior, de acuerdo con la configuración actual de `pom.xml`.
+Al arrancar, `DatabaseMigration` ejecuta el esquema base solo si la base es nueva, incorpora auditoría para las versiones de 14 tablas y aplica las mejoras antes de `InitialAdmin`. Una transacción y un bloqueo PostgreSQL impiden aplicaciones parciales o simultáneas. `schema_migration` conserva versiones y checksums; los siguientes arranques no repiten migraciones. También adopta bases ya migradas manualmente sin duplicar datos. Los scripts ya registrados no deben editarse en futuras versiones: añadir una nueva migración.
 
-## 3. Clonar el repositorio
-
-Abrir PowerShell en la carpeta donde se desea guardar el proyecto:
-
-```powershell
-cd $env:USERPROFILE\Downloads
-
-git clone https://github.com/davidponce123/rinconcito-minimercado-apf3.git
-
-cd rinconcito-minimercado-apf3
-
-code .
-```
-
-## 4. Crear la base de datos
-
-1. Abrir pgAdmin 4.
-2. Conectarse al servidor PostgreSQL local.
-3. Desplegar `Databases`.
-4. Seleccionar `Create → Database`.
-5. Crear una base llamada `rinconcito`.
-6. Abrir `Query Tool` sobre esa base de datos.
-
-En una base nueva y vacía, ejecutar el archivo:
-
-`src/main/resources/db/schema.sql`
-
-Este archivo crea las 15 tablas y las vistas del modelo de datos.
-
-**Importante:** No volver a ejecutar `schema.sql` sobre una base ya configurada sin revisar previamente su estado, porque contiene instrucciones `CREATE TABLE` y no es un script de actualización repetible.
-
-Para agregar productos de demostración en una base recién creada, puede ejecutarse opcionalmente:
-
-`src/main/resources/db/demo_seed.sql`
-
-Los productos de demostración comienzan con stock cero. Las existencias se generan mediante movimientos de recepción.
-
-## 5. Configurar PostgreSQL
-
-En la carpeta principal del proyecto, crear el archivo `.env` a partir de la plantilla:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Abrir el archivo `.env` y configurar los valores locales:
-
-```properties
-DB_URL=jdbc:postgresql://localhost:5432/rinconcito
-DB_USER=postgres
-DB_PASSWORD=TU_CLAVE_LOCAL_DE_POSTGRESQL
-ADMIN_USER=administrador
-ADMIN_PASSWORD=UNA_CLAVE_SEGURA_DE_AL_MENOS_12_CARACTERES
-```
-
-Cada integrante debe utilizar su propia contraseña de PostgreSQL.
-
-El archivo `.env` contiene información privada y **no debe subirse a GitHub**. El repositorio únicamente comparte `.env.example`.
-
-En una base recién preparada, el sistema puede crear el usuario administrador inicial utilizando las variables `ADMIN_USER` y `ADMIN_PASSWORD`.
-
-## 6. Verificar PostgreSQL
-
-Antes de iniciar el sistema, ejecutar:
-
-```powershell
-.\scripts\verificar-postgresql.ps1
-```
-
-Este script comprueba:
-
-- Existencia del archivo `.env`.
-- Variables obligatorias.
-- Credenciales de ejemplo sin reemplazar.
-- Formato básico de la URL JDBC.
-- Accesibilidad TCP del servidor PostgreSQL.
-
-La conexión TCP no demuestra por sí sola que las credenciales sean válidas. La autenticación y las consultas se comprueban al iniciar Spring Boot.
-
-## 7. Ejecutar las pruebas
-
-Ejecutar:
-
-```powershell
-mvn clean test
-```
-
-Si las pruebas configuradas terminan correctamente, Maven mostrará:
-
-```text
-BUILD SUCCESS
-```
-
-Las pruebas de integración de PostgreSQL que requieren una base de pruebas independiente están configuradas para ejecutarse únicamente cuando se habilita su entorno específico.
-
-## 8. Iniciar el sistema
-
-Desde la carpeta principal del proyecto:
-
-```powershell
-.\scripts\iniciar.ps1
-```
-
-El script verifica la configuración y ejecuta Spring Boot mediante Maven.
-
-Después, abrir en el navegador:
-
-`http://localhost:8080/login`
-
-Para iniciar sesión en una instalación nueva, utilizar el usuario y la contraseña de administrador configurados previamente en `.env`.
-
-También puede ejecutarse:
+Configurar `.env`: `DB_URL` (JDBC PostgreSQL), `DB_USER`, `DB_PASSWORD`, `ADMIN_USER` y `ADMIN_PASSWORD` (12 caracteres mínimo, máximo 72 bytes UTF-8). No subir `.env`. Usar un usuario de aplicación con mínimo privilegio; no usar superusuario en despliegue.
 
 ```powershell
 mvn spring-boot:run
 ```
 
-En este caso debe asegurarse de que Spring Boot pueda leer el archivo `.env` desde la raíz del proyecto.
+Abrir `http://localhost:8080/login`. `PORT` cambia el puerto. `SESSION_COOKIE_SECURE=true` es obligatorio cuando se accede por HTTPS; dejar `false` solo en HTTP local. Sesiones de 30 minutos. Las cuentas deshabilitadas o con rol cambiado pierden acceso en su siguiente solicitud. Retirar variables de administrador inicial después del alta.
 
-## 9. Arquitectura del sistema
+## Uso breve
 
-El proyecto está organizado en capas:
+1. Administrador: registrar proveedores por RUC/DNI/otro documento; buscar y seleccionar los existentes.
+2. Crear productos/categorías. El mínimo individual vacío hereda categoría y luego 2 unidades. Configurarlo en **Productos → Configurar stock**.
+3. Crear un pedido con varios productos, cantidades y costos; el stock todavía no cambia.
+4. Abrir el pedido y registrar cantidades efectivamente recibidas. Se permiten cero y entregas parciales; nunca cantidades superiores a las pendientes. El código RIN es interno, no una guía SUNAT.
+5. Cerrar como completo o incompleto. Para completar un pedido cerrado con faltantes, el administrador marca la autorización de recepción complementaria.
+6. Cajero y administrador registran ventas; solo el administrador edita o anula movimientos indicando motivo. Se conservan historial y precios originales. Una corrección que deje stock negativo se rechaza.
+7. Los mínimos generan alertas derivadas del stock, sin duplicados por recarga; al reponer desaparecen.
+8. En **Reportes**, elegir tipo y fechas, revisar la tabla y descargar el mismo snapshot en Excel. Incluye inventario, ventas, baja rotación, pedidos y recepciones.
+9. **Usuarios** permite crear, editar, deshabilitar y reactivar. No se puede quitar al último administrador activo.
 
-- **Controller:** recibe solicitudes HTTP y prepara las vistas.
-- **Service:** implementa reglas y procesos de negocio.
-- **DAO:** define las operaciones de acceso a datos.
-- **JDBC:** ejecuta consultas SQL en PostgreSQL.
-- **Domain:** contiene los modelos de dominio.
-- **Templates:** contiene las páginas HTML renderizadas con Thymeleaf.
+Se conserva la recepción sin pedido para operaciones heredadas, ahora también con guía automática y protección frente a confirmaciones repetidas. El historial de ventas del cajero muestra sus propias operaciones; los reportes administrativos están restringidos.
 
-Un ejemplo del flujo del dashboard es:
+## Arquitectura y estructura
 
-`HomeController → DashboardService → DashboardDao / InventoryDao → PostgreSQL`
+`Vista → Controlador → Servicio → DAO → PostgreSQL`.
 
-Esta separación facilita el mantenimiento y las pruebas automatizadas.
+- `controller`: solicitudes, formularios y respuestas.
+- `service`: reglas, cálculos exactos, coordinación y transacciones.
+- `dao` y `dao/jdbc`: contratos existentes y persistencia parametrizada.
+- `domain`: productos, líneas, identidad de sesión y stock.
+- `security`: BCrypt y filtro de sesión/roles/CSRF.
+- `config`: configuración y alta inicial.
+- `resources/templates`, `static`, `db`: vistas, estilos/scripts y migración SQL.
 
-## 10. Verificación funcional
+La migración agrega pedido, detalle y ajustes (18 tablas de negocio y una tabla técnica de versiones). `v_stock` suma movimientos originales y correcciones; los documentos no se eliminan en cascada. Las anulaciones quedan auditadas. Las transacciones y bloqueos evitan sobreventa y recepción excesiva concurrente.
 
-Con el sistema iniciado, comprobar las funciones disponibles según el rol del usuario:
-
-1. Inicio y cierre de sesión.
-2. Consulta del dashboard.
-3. Gestión de productos y categorías.
-4. Consulta de inventario.
-5. Registro de una venta de prueba.
-6. Actualización de existencias tras los movimientos.
-7. Registro de recepción de mercadería.
-8. Generación de reportes disponibles.
-
-Estas comprobaciones deben realizarse con datos de prueba y documentarse con capturas de resultados reales.
-
-## 11. Solución de problemas frecuentes
-
-**Error de autenticación PostgreSQL:** revisar `DB_USER` y `DB_PASSWORD` en `.env`.
-
-**Connection refused:** comprobar que PostgreSQL esté iniciado y que el puerto de `DB_URL` sea correcto.
-
-**Base de datos inexistente:** crear `rinconcito` en pgAdmin y aplicar `schema.sql` sobre una base vacía.
-
-**Java o Maven no reconocido:** revisar la instalación y las variables de entorno `JAVA_HOME` y `PATH`.
-
-**Tablas no encontradas:** comprobar que el esquema de base de datos fue creado correctamente.
-
-**Puerto 8080 ocupado:** cerrar la otra aplicación o configurar otro puerto mediante la variable `PORT`.
-
-**Error al iniciar sesión:** verificar que el usuario administrador haya sido creado correctamente al arrancar el sistema.
-
-## 12. Colaboración mediante GitHub
-
-Cada integrante debe desarrollar sus tareas en una rama personal.
-
-Ejemplo:
+## Pruebas y empaquetado
 
 ```powershell
-git switch main
-git pull --ff-only origin main
-git switch -c aporte-integrante-funcionalidad
+mvn test
+mvn clean package
 ```
 
-Después de implementar y probar los cambios:
+Sin `RINCONCITO_TEST_DB_URL`, los tests PostgreSQL se omiten explícitamente. Para ejecutar **toda la suite** en un clúster sintético local y obtener el JAR:
 
 ```powershell
-git add .
-git commit -m "feat: descripcion del aporte"
-git push -u origin aporte-integrante-funcionalidad
+.\scripts\pruebas-integracion.ps1 -JavaHome 'C:\ruta\jdk-25' -Maven 'C:\ruta\mvn.cmd'
 ```
 
-Antes de utilizar `git add .`, comprobar con `git status` que no existan archivos privados o accidentales.
+El script necesita PostgreSQL18 (ruta configurable), rechaza un puerto ocupado y usa solo `127.0.0.1:55440/rinconcito_test_final`. Crea esquemas aleatorios, los elimina al terminar los tests y detiene su servidor. No usa `DB_URL` ni datos reales. Evidencia de ejecución local: `.local/final-build.log`; no se publica esa carpeta.
 
-Finalmente, crear un Pull Request hacia `main` y solicitar la revisión del equipo.
+Artefacto: `target/rinconcito-apf3-0.3.0-SNAPSHOT.jar`. Las pruebas de flujos HTTP usan MockMvc con Thymeleaf y SQL reales; no equivalen a una prueba de navegador ni a aceptación del cliente.
 
-## 13. Evidencias de desarrollo
+## Operación, despliegue y documentación
 
-Para acreditar el trabajo realizado se pueden adjuntar:
+- `GET /actuator/health`: salud básica pública, sin detalles de BD.
+- `/actuator/metrics`: solo administrador.
+- Logs: `logs/rinconcito.log`, rotación 10MB, 14 días, máximo 200MB.
+- Backups Linux: `scripts/backup-postgresql.sh`; restauración a una base nueva con `scripts/restore-postgresql.sh`. No borran respaldos.
+- [Operación y mantenimiento](docs/OPERACION_Y_MANTENIMIENTO.md): variables, Railway, monitorización, RPO/RTO, regla3-2-1 y cron de referencia.
+- [Trazabilidad y sustentación](docs/MEJORAS_PROYECTO_FINAL.md): RF/CP, fases, decisiones, diagramas y riesgos.
+- [Colección Postman](docs/rinconcito.postman_collection.json): solicitudes de aceptación con sesión y CSRF.
+- [Validación final](docs/VALIDACION_FINAL.md): resultados de pruebas, navegador y respaldo/restauración.
 
-- Capturas de pruebas JUnit aprobadas.
-- Capturas de PostgreSQL con consultas ejecutadas.
-- Capturas del sistema web funcionando.
-- Enlaces a commits de cada integrante.
-- Pull Requests con revisiones y cambios integrados.
-- Registro de las funcionalidades demostradas.
+Railway conserva compatibilidad con `PORT` y variables PostgreSQL; no se verificó una cuenta externa ni se desplegó. Antes de publicar: respaldar, ensayar migración, ejecutar pruebas, revisar secretos y aprobar el despliegue.
 
-No subir contraseñas, información privada ni archivos de configuración locales.
-
-## Responsable de integración y documentación
-
-**Ponce Sandoval, David Esaú**
-
-Responsabilidades: integración MVC, configuración PostgreSQL, guía de instalación, verificación del sistema y revisión de Pull Requests del equipo.
-
-**Proyecto:** Rinconcito Minimercado — Curso Integrador I — APF3.
+La documentación en `docs/docs` contiene material académico histórico; para el comportamiento actual prevalecen los documentos anteriores y el código. No se atribuye autoría manual de estos cambios asistidos a integrantes del equipo. Se conserva la atribución histórica del README original a David Ponce Sandoval como responsable de integración/documentación del proyecto base.

@@ -1,20 +1,29 @@
 package pe.utp.rinconcito.controller;
 
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.jdbc.core.JdbcTemplate;
+import java.security.Principal;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import pe.utp.rinconcito.service.AdministrationService;
 
-/** Alta básica de proveedores usada en recepción; gestión completa RF09 queda pendiente. */
 @Controller
 public class SuppliersController {
-    private final JdbcTemplate jdbc;
-    public SuppliersController(JdbcTemplate jdbc){this.jdbc=jdbc;}
-    @PostMapping("/receipts/suppliers") public String create(@RequestParam String name,RedirectAttributes flash){
-        if(StringUtils.isBlank(name) || name.trim().length()>80)flash.addFlashAttribute("error","Nombre de proveedor inválido");
-        else{jdbc.update("INSERT INTO proveedor(nombre) VALUES (?)",name.trim());flash.addFlashAttribute("success","Proveedor registrado");}
-        return "redirect:/receipts/new";
-    }
+  private final AdministrationService service;
+
+  public SuppliersController(AdministrationService service) {
+    this.service = service;
+  }
+
+  @PostMapping({"/suppliers", "/receipts/suppliers"})
+  public String create(
+      @RequestParam String name,
+      @RequestParam String documentType,
+      @RequestParam String document,
+      Principal actor,
+      RedirectAttributes flash) {
+    service.supplier(name, documentType, document, actor.getName());
+    flash.addFlashAttribute(
+        "success", "Proveedor registrado; ya puede seleccionarse en pedidos y recepciones");
+    return "redirect:/suppliers";
+  }
 }
