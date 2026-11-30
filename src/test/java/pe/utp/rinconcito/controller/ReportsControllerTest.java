@@ -66,7 +66,15 @@ class ReportsControllerTest {
 
   @Test
   void exportIsRealXlsxWithNumericMoneyDatesAndExactTotal() throws Exception {
-    when(reports.read(eq("sales"), any(), any())).thenReturn(data("sales"));
+    when(reports.metadata(eq("sales"), any(), any())).thenReturn(data("sales"));
+    doAnswer(
+        call -> {
+          java.util.function.Consumer<Map<String, Object>> sink = call.getArgument(7);
+          data("sales").rows().forEach(sink);
+          return null;
+        })
+        .when(reports)
+        .stream(eq("sales"), any(), any(), anyString(), anyLong(), anyString(), anyString(), any());
     var result =
         mvc.perform(get("/reports/sales.xlsx").with(user("admin").roles("ADMIN")))
             .andExpect(status().isOk())

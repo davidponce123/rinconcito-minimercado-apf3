@@ -49,9 +49,12 @@ public class DatabaseMigration implements InitializingBean {
         apply(connection, 2, "migracion_14_a_15.sql", true);
         apply(connection, 3, "migracion_mejoras_final.sql", true);
         apply(connection, 4, "migracion_busqueda_remota.sql", true);
+        apply(connection, 5, "migracion_inventario_panel.sql", true);
+        // El cuerpo de la función PL/pgSQL contiene ';': este script separa sentencias con @@.
+        apply(connection, 6, "migracion_rendimiento_inventario.sql", true, "@@");
         connection.commit();
         log.info(
-            "Base de datos lista: esquema versión 4; migraciones confirmadas antes de"
+            "Base de datos lista: esquema versión 6; migraciones confirmadas antes de"
                 + " InitialAdmin");
       } catch (Exception error) {
         connection.rollback();
@@ -63,6 +66,12 @@ public class DatabaseMigration implements InitializingBean {
   }
 
   private void apply(Connection connection, int version, String file, boolean execute)
+      throws Exception {
+    apply(connection, version, file, execute, ";");
+  }
+
+  private void apply(
+      Connection connection, int version, String file, boolean execute, String separator)
       throws Exception {
     var resource = new ClassPathResource("db/" + file);
     String checksum;
@@ -93,7 +102,14 @@ public class DatabaseMigration implements InitializingBean {
             execute ? "aplicar" : "base existente conservada");
     if (execute)
       ScriptUtils.executeSqlScript(
-          connection, new EncodedResource(resource, StandardCharsets.UTF_8));
+          connection,
+          new EncodedResource(resource, StandardCharsets.UTF_8),
+          false,
+          false,
+          ScriptUtils.DEFAULT_COMMENT_PREFIX,
+          separator,
+          ScriptUtils.DEFAULT_BLOCK_COMMENT_START_DELIMITER,
+          ScriptUtils.DEFAULT_BLOCK_COMMENT_END_DELIMITER);
     try (var insert =
         connection.prepareStatement(
             "INSERT INTO schema_migration(version,script,checksum) VALUES (?,?,?)")) {

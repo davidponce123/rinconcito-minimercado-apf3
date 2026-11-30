@@ -61,17 +61,29 @@ public class MovementDao {
   }
 
   public void adjust(long product, long delta, long actor, Long sale, Long receipt, String reason) {
+    adjust(product, delta, actor, sale, receipt, reason, false);
+  }
+
+  public void adjust(
+      long product,
+      long delta,
+      long actor,
+      Long sale,
+      Long receipt,
+      String reason,
+      boolean cancel) {
     if (delta != 0)
       jdbc.update(
           "INSERT INTO"
-              + " ajuste_inventario(id_producto,cantidad,id_usuario,id_venta,id_ingreso,motivo)"
-              + " VALUES (?,?,?,?,?,?)",
+              + " ajuste_inventario(id_producto,cantidad,id_usuario,id_venta,id_ingreso,motivo,tipo_evento)"
+              + " VALUES (?,?,?,?,?,?,?)",
           product,
           delta,
           actor,
           sale,
           receipt,
-          reason);
+          reason,
+          cancel ? "ANULACION" : "CORRECCION");
   }
 
   public List<Map<String, Object>> history(String table, long id) {

@@ -32,6 +32,27 @@ public class ReportsController {
       HttpServletResponse response)
       throws IOException {
     if (type.equals("slow-moving")) type = "slow";
+    if (snapshot == null) {
+      pe.utp.rinconcito.service.StreamingReportExcel.write(
+          reports, type, from, to, "", 0, response);
+      return;
+    }
+    if (session.getAttribute("reportSnapshot")
+        instanceof ReportsPreviewController.Criteria criteria) {
+      if (!snapshot.equals(session.getAttribute("reportToken")) || !criteria.type().equals(type))
+        throw new IllegalArgumentException("Vista previa vencida");
+      pe.utp.rinconcito.service.StreamingReportExcel.write(
+          reports,
+          type,
+          criteria.from(),
+          criteria.to(),
+          criteria.q(),
+          criteria.category(),
+          criteria.movement(),
+          criteria.status(),
+          response);
+      return;
+    }
     ReportService.Report report;
     if (snapshot != null) {
       if (!snapshot.equals(session.getAttribute("reportToken"))

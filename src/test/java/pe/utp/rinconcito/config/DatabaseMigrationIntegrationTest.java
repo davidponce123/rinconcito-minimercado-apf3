@@ -71,7 +71,7 @@ class DatabaseMigrationIntegrationTest {
   void newDatabaseAndRepeatedStartup() throws Exception {
     run();
     run();
-    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
+    assertEquals(6, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
     assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM pedido", Integer.class));
     assertNotNull(
         jdbc.queryForObject("SELECT to_regclass('auditoria_cambio')::text", String.class));
@@ -106,6 +106,35 @@ class DatabaseMigrationIntegrationTest {
         "Nombre conservado",
         jdbc.queryForObject("SELECT nombre_completo FROM usuario", String.class));
     assertEquals(8L, jdbc.queryForObject("SELECT stock_actual FROM v_stock", Long.class));
+  }
+
+  @Test
+  void aggregatedBalanceStaysConsistentWithMovements() throws Exception {
+    base();
+    seed();
+    run();
+    String mismatches =
+        "SELECT count(*) FROM v_stock s WHERE s.stock_actual <> (SELECT COALESCE(sum(m.cantidad),0)"
+            + " FROM v_movimientos m WHERE m.id_producto=s.id_producto)";
+    assertEquals(0, jdbc.queryForObject(mismatches, Integer.class));
+    // Anulación de la venta (+2) y recuento manual (-3): saldo 8 + 2 - 3 = 7.
+    jdbc.update(
+        "INSERT INTO ajuste_inventario(id_producto,cantidad,id_usuario,id_venta,motivo,tipo_evento)"
+            + " VALUES (1,2,1,1,'anulación de prueba','ANULACION')");
+    jdbc.update(
+        "INSERT INTO ajuste_manual(request_id,id_producto,id_usuario,anterior,cantidad,resultado,"
+            + "motivo,modalidad) VALUES (gen_random_uuid(),1,1,10,-3,7,'recuento','RECUENTO')");
+    assertEquals(7L, jdbc.queryForObject("SELECT stock_actual FROM v_stock", Long.class));
+    assertEquals(0, jdbc.queryForObject(mismatches, Integer.class));
+    // Un producto nuevo nace con saldo 0 y su eliminación sin historial no queda bloqueada.
+    jdbc.update("INSERT INTO producto(nombre,precio,id_categoria) VALUES ('Nuevo',1.00,1)");
+    jdbc.update("INSERT INTO inventario(id_producto,stock_minimo) VALUES (2,1)");
+    assertEquals(
+        0L, jdbc.queryForObject("SELECT stock_actual FROM v_stock WHERE id_producto=2", Long.class));
+    jdbc.update("DELETE FROM inventario WHERE id_producto=2");
+    jdbc.update("DELETE FROM producto WHERE id_producto=2");
+    assertEquals(
+        0, jdbc.queryForObject("SELECT count(*) FROM inventario_saldo WHERE id_producto=2", Integer.class));
   }
 
   @Test
@@ -144,6 +173,6 @@ class DatabaseMigrationIntegrationTest {
     }
     jdbc.update("UPDATE schema_migration SET checksum='alterado' WHERE version=3");
     assertThrows(IllegalStateException.class, this::run);
-    assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
+    assertEquals(6, jdbc.queryForObject("SELECT count(*) FROM schema_migration", Integer.class));
   }
 }

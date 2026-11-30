@@ -146,9 +146,11 @@ public class JdbcProductDao implements ProductDao {
               OR EXISTS(SELECT 1 FROM detalle_ingreso WHERE id_producto=?)
               OR EXISTS(SELECT 1 FROM movimiento_inventario WHERE id_producto=?)
               OR EXISTS(SELECT 1 FROM ajuste_inventario WHERE id_producto=?)
+                OR EXISTS(SELECT 1 FROM ajuste_manual WHERE id_producto=?)
               OR EXISTS(SELECT 1 FROM accion_baja_rotacion WHERE id_producto=?)
             """,
             Boolean.class,
+            id,
             id,
             id,
             id,

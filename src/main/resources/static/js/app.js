@@ -208,3 +208,11 @@ document.querySelectorAll('main table').forEach(table => {
   table.before(wrapper);
   wrapper.appendChild(table);
 });
+
+// Centro de reportes: al cambiar el tipo de reporte se limpian los filtros propios de otro tipo.
+document.addEventListener('change', event => {
+  const select = event.target;
+  if (!select.matches || !select.matches('#report-filters select[name="type"]')) return;
+  select.form.querySelectorAll('[name="movement"],[name="status"]').forEach(field => field.value = '');
+  select.form.requestSubmit();
+});

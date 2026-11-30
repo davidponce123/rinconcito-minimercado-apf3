@@ -42,6 +42,8 @@ class ProductScaleIntegrationTest {
   }
 
   @Autowired JdbcTemplate jdbc;
+  @Autowired pe.utp.rinconcito.dao.jdbc.InventoryPanelDao panel;
+  @Autowired ReportService reports;
   @Autowired ProductLookupService lookup;
   @Autowired SaleSubmissionService sales;
   final Path result = Path.of(".local", "escala-resultados.csv");
@@ -67,6 +69,26 @@ class ProductScaleIntegrationTest {
       jdbc.execute(
           "SELECT set_config('rinconcito.stress.volume','" + volume + "',false);" + script);
       assertEquals(volume, jdbc.queryForObject("SELECT count(*) FROM producto", Integer.class));
+      jdbc.execute(
+          "INSERT INTO movimiento_inventario(tipo,cantidad,id_producto,id_usuario,id_ingreso)"
+              + " SELECT 'ENTRADA',100,id_producto,1,1 FROM producto WHERE id_producto>1 ON"
+              + " CONFLICT DO NOTHING");
+      jdbc.execute("ANALYZE movimiento_inventario");
+      for (int page : new int[] {0, volume / 50, volume / 25 - 1}) {
+        long start = System.nanoTime();
+        var f =
+            new pe.utp.rinconcito.dao.jdbc.InventoryPanelDao.Filter(
+                "", 0, "", null, null, "id", page, null, null, "");
+        assertEquals(25, panel.stock(f).rows().size());
+        record(volume, "inventario_pagina_" + page, List.of(elapsed(start)));
+        start = System.nanoTime();
+        panel.history(f);
+        record(volume, "movimientos_pagina_" + page, List.of(elapsed(start)));
+      }
+      long metricStart = System.nanoTime();
+      assertEquals(volume, ((Number) panel.metrics().get("registrados")).intValue());
+      record(volume, "indicadores", List.of(elapsed(metricStart)));
+      exportAndCount(volume);
       record(volume, "carga_incremental", List.of(elapsed(started)));
       for (String term :
           List.of("le", "STRESS-0000001", "999999", "inexistente", "%_' OR 1=1 --")) {
@@ -167,6 +189,51 @@ class ProductScaleIntegrationTest {
             size / 1048576d);
     Files.writeString(result, line, StandardOpenOption.APPEND);
     System.out.print("ESCALA " + line);
+  }
+
+  void exportAndCount(int volume) throws Exception {
+    var file = Files.createTempFile("rinconcito-scale-", ".xlsx");
+    long start = System.nanoTime();
+    try {
+      var response = org.mockito.Mockito.mock(jakarta.servlet.http.HttpServletResponse.class);
+      try (var output = Files.newOutputStream(file)) {
+        var servlet =
+            new jakarta.servlet.ServletOutputStream() {
+              public boolean isReady() {
+                return true;
+              }
+
+              public void setWriteListener(jakarta.servlet.WriteListener l) {}
+
+              public void write(int b) throws java.io.IOException {
+                output.write(b);
+              }
+
+              public void write(byte[] b, int off, int len) throws java.io.IOException {
+                output.write(b, off, len);
+              }
+            };
+        org.mockito.Mockito.when(response.getOutputStream()).thenReturn(servlet);
+        StreamingReportExcel.write(reports, "inventory", null, null, "", 0, response);
+      }
+      record(volume, "excel_inventario_completo", List.of(elapsed(start)));
+      try (var zip = new java.util.zip.ZipFile(file.toFile());
+          var xml = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
+        var factory = javax.xml.stream.XMLInputFactory.newFactory();
+        factory.setProperty(javax.xml.stream.XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty("javax.xml.stream.isSupportingExternalEntities", false);
+        var reader = factory.createXMLStreamReader(xml);
+        long count = 0;
+        while (reader.hasNext()) {
+          if (reader.next() == javax.xml.stream.XMLStreamConstants.START_ELEMENT
+              && reader.getLocalName().equals("row")) count++;
+        }
+        reader.close();
+        assertEquals(volume + 1, count);
+      }
+    } finally {
+      Files.deleteIfExists(file);
+    }
   }
 
   @AfterAll

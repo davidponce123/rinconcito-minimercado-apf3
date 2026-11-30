@@ -487,6 +487,60 @@ class ApplicationFlowIntegrationTest {
     mvc.perform(get("/favicon.svg")).andExpect(status().isOk());
   }
 
+  @Autowired InventoryAdjustmentService manual;
+
+  @Test
+  void inventoryAdjustmentsAreAtomicIdempotentAndAdminOnly() throws Exception {
+    var token = UUID.randomUUID();
+    long id = manual.adjust(1, 10, "AUMENTAR", "Diferencia de inventario", token, "admin");
+    assertEquals(id, manual.adjust(1, 10, "AUMENTAR", "Diferencia de inventario", token, "admin"));
+    manual.adjust(1, 7, "RECUENTO", "Recuento físico", UUID.randomUUID(), "admin");
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> manual.adjust(1, 8, "REDUCIR", "Daño", UUID.randomUUID(), "admin"));
+    assertEquals(
+        7L,
+        jdbc.queryForObject("SELECT stock_actual FROM v_stock WHERE id_producto=1", Long.class));
+    assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM ajuste_manual", Integer.class));
+    var admin = login("admin");
+    var caja = login("caja");
+    mvc.perform(get("/inventory").session(admin)).andExpect(status().isOk());
+    mvc.perform(get("/inventory").param("tab", "history").session(admin))
+        .andExpect(status().isOk());
+    mvc.perform(get("/inventory/1/adjust").session(admin)).andExpect(status().isOk());
+    mvc.perform(get("/inventory").param("tab", "history").session(caja))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/inventory/1/adjust").session(caja).param("_csrf", SessionFilter.token(caja)))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            post("/products/1/delete").session(admin).param("_csrf", SessionFilter.token(admin)))
+        .andExpect(status().is3xxRedirection());
+    assertEquals(
+        false,
+        jdbc.queryForObject("SELECT estado FROM producto WHERE id_producto=1", Boolean.class));
+  }
+
+  @Test
+  void historicalInventoryUsesPeriodAndPreviewDoesNotStoreRows() throws Exception {
+    manual.adjust(1, 10, "AUMENTAR", "Inventario inicial", UUID.randomUUID(), "admin");
+    jdbc.update("UPDATE ajuste_manual SET fecha='2026-05-01'::timestamptz");
+    manual.adjust(1, 3, "REDUCIR", "Daño", UUID.randomUUID(), "admin");
+    jdbc.update("UPDATE ajuste_manual SET fecha='2026-05-15'::timestamptz WHERE id=2");
+    var report =
+        reports.page(
+            "inventory-history",
+            java.time.LocalDate.of(2026, 5, 10),
+            java.time.LocalDate.of(2026, 5, 20),
+            "",
+            0,
+            0);
+    assertEquals(10L, ((Number) report.rows().getFirst().get("inicial")).longValue());
+    assertEquals(7L, ((Number) report.rows().getFirst().get("final")).longValue());
+    var session = login("admin");
+    mvc.perform(get("/reports").session(session)).andExpect(status().isOk());
+    assertTrue(session.getAttribute("reportSnapshot") instanceof ReportsPreviewController.Criteria);
+  }
+
   @AfterAll
   static void cleanup() {
     if (source != null && SCHEMA.matches("rinconcito_test_[a-f0-9]+"))

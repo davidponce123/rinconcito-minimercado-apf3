@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head><script th:src="@{/js/theme.js}"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Nuevo producto | Rinconcito</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+<link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"></head>
+
+<body>
+    <header class="topbar"><a class="brand" th:href="@{/dashboard}"><span class="brand-symbol">R</span>Rinconcito
+            <small>MINIMERCADO</small></a>
+        <div class="user"><span th:text="${currentUser.name}">Usuario</span>
+            <form method="post" th:action="@{/logout}"><input type="hidden" th:name="${_csrf.parameterName}"
+                    th:value="${_csrf.token}"><button class="logout">Salir</button></form>
+        </div>
+    </header>
+    <div class="layout">
+        <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+        <main>
+            <div class="eyebrow">SISTEMA / INVENTARIO</div>
+            <div class="heading">
+                <div>
+                    <h1>Inventario</h1>
+                    <p>Stock derivado de entradas y salidas confirmadas.</p>
+                </div>
+            </div>
+<div class="alert error" th:if="${error}" th:text="${error}"></div>
+<section class="panel"><h2>Nuevo producto</h2><p>El producto se registra con stock 0 y aparecerá en Inventario. Para cargar existencias usa una recepción o un ajuste de stock.</p>
+<form class="stack" method="post" th:action="@{/inventory/products}">
+<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="back" th:value="${back}">
+<label>Nombre<input name="name" maxlength="80" required placeholder="Arroz 1 kg"></label>
+<label>Precio (S/)<input type="number" name="price" min="0.01" max="99999999.99" step="0.01" required></label>
+<label>Categoría<select name="categoryId" required><option th:each="c:${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></label>
+<label>Stock mínimo<input name="minimum" type="number" min="0" placeholder="Heredar categoría / 2"></label>
+<div class="actions"><button class="btn primary">Guardar y volver a Inventario</button><a class="btn" th:href="@{${'/inventory' + (back.isEmpty() ? '' : '?' + back)}}">Cancelar</a></div>
+</form></section>            <footer>Rinconcito Minimercado · Implementación académica APF3 · Seguridad y transacciones del lado del
+                servidor</footer>
+        </main>
+    </div>
+    <script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/inventory.js}"></script></body>
+
+</html>

@@ -39,7 +39,7 @@ class ReportsPreviewControllerTest {
 
   @Test
   void previewRendersDataAndStoresSnapshot() throws Exception {
-    when(reports.read(eq("sales"), any(), any(), anyString(), anyLong()))
+    when(reports.page(eq("sales"), any(), any(), anyString(), anyLong(), anyString(), anyString(), anyInt()))
         .thenReturn(ReportsControllerTest.data("sales"));
     mvc.perform(get("/reports").param("type", "sales").with(user("admin").roles("ADMIN")))
         .andExpect(status().isOk())
@@ -52,7 +52,7 @@ class ReportsPreviewControllerTest {
 
   @Test
   void invalidRangeIsExplained() throws Exception {
-    when(reports.read(anyString(), any(), any(), anyString(), anyLong()))
+    when(reports.page(anyString(), any(), any(), anyString(), anyLong(), anyString(), anyString(), anyInt()))
         .thenThrow(new IllegalArgumentException("Rango inválido"));
     mvc.perform(get("/reports").with(user("admin").roles("ADMIN")))
         .andExpect(status().isBadRequest())

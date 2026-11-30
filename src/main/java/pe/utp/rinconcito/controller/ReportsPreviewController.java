@@ -18,6 +18,20 @@ public class ReportsPreviewController {
     this.products = products;
   }
 
+  public record Criteria(
+      String type,
+      LocalDate from,
+      LocalDate to,
+      String q,
+      long category,
+      String movement,
+      String status)
+      implements java.io.Serializable {
+    public Criteria(String type, LocalDate from, LocalDate to, String q, long category) {
+      this(type, from, to, q, category, "", "");
+    }
+  }
+
   @GetMapping("/reports")
   public String preview(
       @RequestParam(defaultValue = "inventory") String type,
@@ -26,24 +40,31 @@ public class ReportsPreviewController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "") String q,
       @RequestParam(defaultValue = "0") long category,
+      @RequestParam(defaultValue = "") String movement,
+      @RequestParam(defaultValue = "") String status,
       Model model,
       HttpSession session) {
     q = pe.utp.rinconcito.dao.jdbc.SearchDao.text(q);
     category = Math.max(0, category);
-    var report = reports.read(type, from, to, q, category);
+    int current = Math.max(0, page);
+    movement = movement.trim();
+    status = status.trim();
+    var report = reports.page(type, from, to, q, category, movement, status, current);
     model.addAttribute("categories", products.categories());
     model.addAttribute("q", q);
     model.addAttribute("category", category);
+    model.addAttribute("movement", movement);
+    model.addAttribute("status", status);
     String token = java.util.UUID.randomUUID().toString();
-    session.setAttribute("reportSnapshot", report);
+    session.setAttribute(
+        "reportSnapshot", new Criteria(type, report.from(), report.to(), q, category, movement, status));
     session.setAttribute("reportToken", token);
-    int current = Math.max(0, Math.min(page, Math.max(0, (report.rows().size() - 1) / 25)));
     model.addAttribute("report", report);
-    model.addAttribute(
-        "items",
-        report.rows().subList(current * 25, Math.min(report.rows().size(), current * 25 + 25)));
+    model.addAttribute("items", report.rows().subList(0, Math.min(report.rows().size(), 25)));
     model.addAttribute("page", current);
-    model.addAttribute("pages", Math.max(1, (report.rows().size() + 24) / 25));
+    long count = reports.count(type, report.from(), report.to(), q, category, movement, status);
+    model.addAttribute("count", count);
+    model.addAttribute("pages", Math.max(1, (count + 24) / 25));
     model.addAttribute("snapshot", token);
     return "reports-preview";
   }

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head><script th:src="@{/js/theme.js}"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Inventario | Rinconcito</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+<link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"></head>
+
+<body>
+    <header class="topbar"><a class="brand" th:href="@{/dashboard}"><span class="brand-symbol">R</span>Rinconcito
+            <small>MINIMERCADO</small></a>
+        <div class="user"><span th:text="${currentUser.name}">Usuario</span>
+            <form method="post" th:action="@{/logout}"><input type="hidden" th:name="${_csrf.parameterName}"
+                    th:value="${_csrf.token}"><button class="logout">Salir</button></form>
+        </div>
+    </header>
+    <div class="layout">
+        <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+        <main>
+            <div class="eyebrow">SISTEMA / INVENTARIO</div>
+            <div class="heading">
+                <div>
+                    <h1>Inventario</h1>
+                    <p>Stock derivado de entradas y salidas confirmadas.</p>
+                </div>
+            </div>
+<section class="panel"><h2 th:text="${product.nombre}"></h2><p>Stock actual: <strong id="stock-before" th:text="${product.stock}"></strong></p>
+<form method="post" th:action="@{/inventory/{id}/adjust(id=${product.id})}" data-confirm="¿Confirmar el ajuste de existencias? Se conservará en el historial.">
+<input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="requestId" th:value="${requestId}">
+<label>Operación<select name="mode"><option>AUMENTAR</option><option>REDUCIR</option><option>RECUENTO</option></select></label>
+<label>Cantidad (en recuento, total contado)<input name="quantity" type="number" min="0" required></label>
+<label>Motivo<input name="reason" list="adjust-reasons" minlength="3" maxlength="500" required></label><datalist id="adjust-reasons"><option>Pérdida</option><option>Daño</option><option>Vencimiento</option><option>Diferencia de inventario</option><option>Otros</option></datalist>
+<p id="adjust-preview" role="status"></p><button class="btn primary">Confirmar ajuste</button><a class="btn" th:href="@{/inventory}">Cancelar</a></form></section>            <footer>Rinconcito Minimercado · Implementación académica APF3 · Seguridad y transacciones del lado del
+                servidor</footer>
+        </main>
+    </div>
+    <script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/inventory.js}"></script></body>
+
+</html>

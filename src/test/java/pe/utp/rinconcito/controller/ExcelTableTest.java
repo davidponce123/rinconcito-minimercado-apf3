@@ -9,7 +9,6 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.*;
 import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.ss.util.SheetUtil;
 import org.apache.poi.xssf.usermodel.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -72,18 +71,26 @@ class ExcelTableTest {
             metadata.from(),
             metadata.to());
     var service = mock(ReportService.class);
-    when(service.read(type, null, null)).thenReturn(report);
+    when(service.metadata(type, null, null)).thenReturn(report);
+    doAnswer(
+        call -> {
+          java.util.function.Consumer<Map<String, Object>> sink = call.getArgument(7);
+          report.rows().forEach(sink);
+          return null;
+        })
+        .when(service)
+        .stream(eq(type), any(), any(), anyString(), anyLong(), anyString(), anyString(), any());
     var response = new MockHttpServletResponse();
     // Cualquier medición POI que requiera fuentes reproduce un servidor sin Fontconfig.
     try (var fontMeasurements =
-        mockStatic(
-            SheetUtil.class,
-            invocation -> {
-              throw new AssertionError("La exportación no debe medir fuentes del servidor");
-            })) {
+        mockConstruction(
+            java.awt.font.TextLayout.class,
+            (layout, context) ->
+                when(layout.getAdvance())
+                    .thenThrow(new RuntimeException("Fontconfig head is null")))) {
       new ReportsController(service)
           .excel(route, null, null, null, new MockHttpSession(), response);
-      fontMeasurements.verifyNoInteractions();
+      assertFalse(fontMeasurements.constructed().isEmpty());
     }
     assertTrue(response.getContentAsByteArray().length > 0);
     try (var book = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {

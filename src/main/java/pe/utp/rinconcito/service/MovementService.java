@@ -76,7 +76,7 @@ public class MovementService {
     }
     for (long p : ids) {
       long delta = (long) previous.getOrDefault(p, 0) - next.getOrDefault(p, 0);
-      dao.adjust(p, delta, actor, id, null, reason);
+      dao.adjust(p, delta, actor, id, null, reason, cancel);
       if (!cancel) dao.saleLine(id, p, next.getOrDefault(p, 0), prices.get(p));
     }
     if (cancel) dao.cancelSale(id);
@@ -146,7 +146,7 @@ public class MovementService {
         throw new IllegalArgumentException(
             "No se puede retirar mercadería ya vendida: stock insuficiente");
     for (var entry : delta.entrySet())
-      dao.adjust(entry.getKey(), entry.getValue(), actor, null, id, reason);
+      dao.adjust(entry.getKey(), entry.getValue(), actor, null, id, reason, cancel);
     if (cancel) dao.cancelReceipt(id);
     else for (var entry : requested.entrySet()) dao.receiptLine(entry.getKey(), entry.getValue());
     if (order != null) orders.refresh(order, false);
