@@ -31,3 +31,9 @@ Para producción: **respaldar y ensayar restauración antes de actualizar**, com
 - Navegador sobre el clon local: cancelar la confirmación deja el producto activo; aceptarla desactiva el producto con historial. Anular ingreso de 10 con stock 2 fue rechazado. Anular venta de 13 y luego ese ingreso dejó stock 5. PostgreSQL confirmó ajustes +13/−10, seis movimientos originales conservados y las tres auditorías del administrador.
 - Cajero: sin acceso a Productos ni acciones de edición/anulación; accesos directos rechazados. Eliminación física del producto sin referencias cubierta por integración HTTP/SQL; en navegador se comprobó la rama de desactivación.
 - Sin cambios adicionales de esquema, dependencias, Spring Security, commit, push o Railway. La base original no recibió datos de ensayo.
+
+## Excel sin Fontconfig — 29 de noviembre de 2026
+
+Los cinco reportes comparten `ReportsController`: anchos definidos con `setColumnWidth`, tablas nativas de Excel con autofiltros, encabezado inmovilizado, filas alternadas y totales separados. Se conservaron datos, fechas, importes y cálculo de totales. No quedan llamadas a `autoSizeColumn` en producción.
+
+Verificación Windows: `mvn -Dtest=ExcelTableTest,ReportsControllerTest,ReportsPreviewControllerTest -Djava.awt.headless=true package`: **19 pruebas aprobadas**, sin errores ni omitidas, JAR generado. Incluye reapertura XLSX de todos los tipos, alias y reportes vacíos, con las mediciones `SheetUtil` bloqueadas para detectar dependencia de fuentes. No se accedió a PostgreSQL. No hay Linux/WSL ni Docker disponibles: queda pendiente la ejecución nativa en Linux sin fuentes; no confundir la simulación con una prueba en Railway. No se usó Python ni se desplegó.

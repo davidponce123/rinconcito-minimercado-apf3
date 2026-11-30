@@ -3,7 +3,12 @@ package pe.utp.rinconcito.controller;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.time.LocalDate;
+import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.AreaReference;
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFTableStyleInfo;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
@@ -36,16 +41,22 @@ public class ReportsController {
       report = (ReportService.Report) session.getAttribute("reportSnapshot");
     } else report = reports.read(type, from, to);
     try (Workbook book = new XSSFWorkbook()) {
-      Sheet sheet = book.createSheet(report.sheet());
+      XSSFSheet sheet = (XSSFSheet) book.createSheet(report.sheet());
       CellStyle header = book.createCellStyle();
       Font bold = book.createFont();
       bold.setBold(true);
+      bold.setColor(IndexedColors.WHITE.getIndex());
       header.setFont(bold);
+      header.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());
+      header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+      header.setVerticalAlignment(VerticalAlignment.CENTER);
+      header.setWrapText(true);
       CellStyle money = book.createCellStyle();
       money.setDataFormat(book.createDataFormat().getFormat("#,##0.00"));
       CellStyle date = book.createCellStyle();
       date.setDataFormat(book.createDataFormat().getFormat("dd/mm/yyyy hh:mm"));
       Row titles = sheet.createRow(0);
+      titles.setHeightInPoints(30);
       for (int i = 0; i < report.headers().size(); i++) {
         Cell c = titles.createCell(i);
         c.setCellValue(report.headers().get(i));
@@ -68,20 +79,54 @@ public class ReportsController {
           } else cell.setCellValue(value == null ? "" : value.toString());
         }
       }
+      // Excel exige al menos una fila de datos para una tabla, incluso sin resultados.
+      if (n == 1) sheet.createRow(n++);
+      var table =
+          sheet.createTable(
+              new AreaReference(
+                  new CellReference(0, 0),
+                  new CellReference(n - 1, report.keys().size() - 1),
+                  SpreadsheetVersion.EXCEL2007));
+      table.setName("ReporteRinconcito");
+      table.setDisplayName("ReporteRinconcito");
+      table.getCTTable().addNewAutoFilter().setRef(table.getCTTable().getRef());
+      table.setStyleName("TableStyleMedium2");
+      var tableStyle = (XSSFTableStyleInfo) table.getStyle();
+      tableStyle.setShowRowStripes(true);
+      tableStyle.setShowColumnStripes(false);
+      sheet.setDisplayGridlines(false);
       if (!report.moneyKey().isEmpty()) {
+        CellStyle totalStyle = book.createCellStyle();
+        totalStyle.cloneStyleFrom(money);
+        Font totalFont = book.createFont();
+        totalFont.setBold(true);
+        totalStyle.setFont(totalFont);
+        totalStyle.setBorderTop(BorderStyle.THIN);
+        totalStyle.setTopBorderColor(IndexedColors.DARK_TEAL.getIndex());
         Row total = sheet.createRow(n);
+        total.setHeightInPoints(24);
         int col = report.keys().indexOf(report.moneyKey());
-        total
-            .createCell(Math.max(0, col - 1))
-            .setCellValue("TOTAL (" + report.rows().size() + " registros)");
+        Cell label = total.createCell(Math.max(0, col - 1));
+        label.setCellValue("TOTAL (" + report.rows().size() + " registros)");
+        label.setCellStyle(totalStyle);
         Cell c = total.createCell(col);
         c.setCellValue(report.total().doubleValue());
-        c.setCellStyle(money);
+        c.setCellStyle(totalStyle);
       }
       sheet.createFreezePane(0, 1);
       for (int i = 0; i < report.keys().size(); i++) {
-        sheet.autoSizeColumn(i);
-        sheet.setColumnWidth(i, Math.min(sheet.getColumnWidth(i) + 512, 15000));
+        // Unidades de 1/256 de carácter; no medir fuentes del sistema (Railway/Linux).
+        int width =
+            switch (report.keys().get(i)) {
+              case "nombre", "producto", "proveedor" -> 40;
+              case "fecha", "fecha_pago" -> 24;
+              case "codigo", "guia", "pedido", "estado", "tipo_pago" -> 24;
+              default -> 20;
+            };
+        // La columna anterior al importe también contiene la etiqueta del total.
+        if (!report.moneyKey().isEmpty() && i == report.keys().indexOf(report.moneyKey()) - 1)
+          width = Math.max(width, 28);
+        sheet.setColumnWidth(i, width * 256);
       }
       // Construir antes de comenzar la respuesta evita enviar un XLSX parcial si falla la
       // generación.
