@@ -29,12 +29,15 @@ public class CatalogController {
   public String list(
       @RequestParam(defaultValue = "") String q,
       @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "0") long category,
       Model m) {
     String search = q.trim().length() > 80 ? q.trim().substring(0, 80) : q.trim();
-    long count = products.countMatching(search);
+    category = Math.max(0, category);
+    long count = products.countMatching(search, category);
     int last = (int) Math.min(Integer.MAX_VALUE / 25, Math.max(0, (count - 1) / 25));
     int current = Math.max(0, Math.min(page, last));
-    m.addAttribute("items", products.page(search, 25, current * 25));
+    m.addAttribute("items", products.page(search, category, 25, current * 25));
+    m.addAttribute("category", category);
     m.addAttribute("categories", products.categories());
     m.addAttribute("q", search);
     m.addAttribute("page", current);

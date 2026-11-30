@@ -12,6 +12,10 @@ public interface ProductDao {
 
   long countMatching(String search);
 
+  List<Product> page(String search, long category, int limit, int offset);
+
+  long countMatching(String search, long category);
+
   Product activeById(long id);
 
   long create(String name, BigDecimal price, long categoryId);

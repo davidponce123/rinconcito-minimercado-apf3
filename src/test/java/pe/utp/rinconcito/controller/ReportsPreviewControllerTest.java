@@ -24,6 +24,7 @@ class ReportsPreviewControllerTest {
   @Autowired MockMvc mvc;
   @MockitoBean IdentityDao identities;
   @MockitoBean ReportService reports;
+  @MockitoBean pe.utp.rinconcito.dao.ProductDao products;
 
   @BeforeEach
   void setup() {
@@ -38,7 +39,8 @@ class ReportsPreviewControllerTest {
 
   @Test
   void previewRendersDataAndStoresSnapshot() throws Exception {
-    when(reports.read(eq("sales"), any(), any())).thenReturn(ReportsControllerTest.data("sales"));
+    when(reports.read(eq("sales"), any(), any(), anyString(), anyLong()))
+        .thenReturn(ReportsControllerTest.data("sales"));
     mvc.perform(get("/reports").param("type", "sales").with(user("admin").roles("ADMIN")))
         .andExpect(status().isOk())
         .andExpect(view().name("reports-preview"))
@@ -50,7 +52,7 @@ class ReportsPreviewControllerTest {
 
   @Test
   void invalidRangeIsExplained() throws Exception {
-    when(reports.read(anyString(), any(), any()))
+    when(reports.read(anyString(), any(), any(), anyString(), anyLong()))
         .thenThrow(new IllegalArgumentException("Rango inválido"));
     mvc.perform(get("/reports").with(user("admin").roles("ADMIN")))
         .andExpect(status().isBadRequest())

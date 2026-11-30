@@ -10,9 +10,12 @@ import pe.utp.rinconcito.service.ReportService;
 @Controller
 public class ReportsPreviewController {
   private final ReportService reports;
+  private final pe.utp.rinconcito.dao.ProductDao products;
 
-  public ReportsPreviewController(ReportService reports) {
+  public ReportsPreviewController(
+      ReportService reports, pe.utp.rinconcito.dao.ProductDao products) {
     this.reports = reports;
+    this.products = products;
   }
 
   @GetMapping("/reports")
@@ -21,9 +24,16 @@ public class ReportsPreviewController {
       @RequestParam(required = false) LocalDate from,
       @RequestParam(required = false) LocalDate to,
       @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "") String q,
+      @RequestParam(defaultValue = "0") long category,
       Model model,
       HttpSession session) {
-    var report = reports.read(type, from, to);
+    q = pe.utp.rinconcito.dao.jdbc.SearchDao.text(q);
+    category = Math.max(0, category);
+    var report = reports.read(type, from, to, q, category);
+    model.addAttribute("categories", products.categories());
+    model.addAttribute("q", q);
+    model.addAttribute("category", category);
     String token = java.util.UUID.randomUUID().toString();
     session.setAttribute("reportSnapshot", report);
     session.setAttribute("reportToken", token);

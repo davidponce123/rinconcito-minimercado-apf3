@@ -84,6 +84,87 @@ class ApplicationFlowIntegrationTest {
   @Autowired PasswordHasher hasher;
   @Autowired PurchaseService purchases;
   @Autowired ProductRemovalService removals;
+  @Autowired pe.utp.rinconcito.dao.jdbc.SearchDao searches;
+  @Autowired pe.utp.rinconcito.dao.ProductDao products;
+  @Autowired ReportService reports;
+
+  @Test
+  void thousandsOfProductsAndSalesStayPagedAndFiltered() throws Exception {
+    jdbc.execute(
+        "INSERT INTO categoria(nombre) VALUES ('Lácteos'); INSERT INTO"
+            + " producto(nombre,precio,id_categoria) SELECT 'Leche prueba '||n,3.50,2 FROM"
+            + " generate_series(1,5000) n; INSERT INTO inventario(id_producto) SELECT id_producto"
+            + " FROM producto WHERE id_producto>1");
+    jdbc.execute(
+        "INSERT INTO venta(fecha,fecha_pago,tipo_pago,id_usuario) SELECT"
+            + " '2026-05-02'::timestamptz,'2026-05-02'::timestamptz,'EFECTIVO',CASE WHEN n%2=0 THEN"
+            + " 1 ELSE 2 END FROM generate_series(1,5000) n; INSERT INTO"
+            + " detalle_venta(id_venta,id_producto,cantidad,precio) SELECT id_venta,2,1,3.50 FROM"
+            + " venta");
+    jdbc.execute(
+        "UPDATE producto SET estado=false WHERE id_producto=3; INSERT INTO"
+            + " ajuste_inventario(id_producto,cantidad,id_usuario,motivo,id_venta) SELECT"
+            + " id_producto,10,1,'Datos sintéticos',1 FROM producto WHERE id_producto>1 AND"
+            + " id_producto<>4");
+    assertEquals(20, searches.available("lec").size());
+    assertTrue(searches.available("le").isEmpty());
+    assertTrue(
+        searches.available("Leche prueba 2").stream()
+            .noneMatch(r -> ((Number) r.get("id")).longValue() == 3));
+    assertTrue(
+        searches.available("Leche prueba 3").stream()
+            .noneMatch(r -> ((Number) r.get("id")).longValue() == 4));
+    assertTrue(searches.available("%_' OR 1=1 --").isEmpty());
+    assertEquals(5000, products.countMatching("leche", 2));
+    assertEquals(0, products.countMatching("leche", 1));
+    assertEquals(25, products.page("leche", 2, 25, 25).size());
+    var day = java.time.LocalDate.of(2026, 5, 2);
+    var first = searches.sales("admin", true, "leche", 2, day, day, 0);
+    var second = searches.sales("admin", true, "leche", 2, day, day, 1);
+    assertEquals(25, first.items().size());
+    assertTrue(first.more());
+    assertNotEquals(
+        first.items().getFirst().get("id_venta"), second.items().getFirst().get("id_venta"));
+    assertFalse(searches.sales("admin", true, "leche", 1, day, day, 0).more());
+    assertTrue(
+        searches
+            .sales("admin", true, "leche", 2, day.plusDays(1), day.plusDays(1), 0)
+            .items()
+            .isEmpty());
+    assertTrue(
+        searches.sales("caja", false, "leche", 2, day, day, 0).items().stream()
+            .allMatch(r -> ((Number) r.get("id_venta")).longValue() % 2 == 1));
+    assertEquals(5000, reports.read("sales", day, day, "leche", 2).rows().size());
+    assertEquals(new BigDecimal("17500.00"), reports.read("sales", day, day, "leche", 2).total());
+    var admin = login("admin");
+    mvc.perform(
+            get("/sales")
+                .session(admin)
+                .param("q", "leche")
+                .param("category", "2")
+                .param("from", "2026-05-02")
+                .param("to", "2026-05-02"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Anular venta")))
+        .andExpect(model().attribute("items", org.hamcrest.Matchers.hasSize(25)));
+    mvc.perform(get("/sales/products").session(login("caja")).param("q", "le"))
+        .andExpect(status().isOk())
+        .andExpect(content().json("[]"));
+    mvc.perform(get("/sales/products").session(login("caja")).param("q", "lec"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(20));
+    mvc.perform(get("/sales/products").param("q", "lec")).andExpect(redirectedUrl("/login"));
+  }
+
+  @Test
+  void reportsRejectOversizedResultsInsteadOfTruncatingOrAllocatingWithoutLimit() {
+    jdbc.execute(
+        "INSERT INTO producto(nombre,precio,id_categoria) SELECT 'Masivo '||n,1,1 FROM"
+            + " generate_series(1,10001) n; INSERT INTO inventario(id_producto) SELECT id_producto"
+            + " FROM producto WHERE id_producto>1");
+    assertThrows(IllegalArgumentException.class, () -> reports.read("inventory", null, null));
+    assertEquals(1, reports.read("inventory", null, null, "Masivo 10001", 1).rows().size());
+  }
 
   @Test
   void administratorCanRemoveUnusedProductWithAuditAndCsrf() throws Exception {

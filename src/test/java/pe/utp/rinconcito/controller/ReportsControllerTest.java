@@ -46,10 +46,10 @@ class ReportsControllerTest {
         type,
         "Ventas pagadas",
         List.of("Venta", "Fecha de pago", "Forma de pago", "Total S/"),
-        List.of("id", "date", "method", "total"),
+        List.of("id_venta", "date", "method", "total"),
         List.of(
             Map.of(
-                "id",
+                "id_venta",
                 1L,
                 "date",
                 java.sql.Timestamp.valueOf("2026-05-02 10:00:00"),
@@ -57,7 +57,7 @@ class ReportsControllerTest {
                 "EFECTIVO",
                 "total",
                 new BigDecimal("0.10")),
-            Map.of("id", 2L, "method", "YAPE", "total", new BigDecimal("0.20"))),
+            Map.of("id_venta", 2L, "method", "YAPE", "total", new BigDecimal("0.20"))),
         new BigDecimal("0.30"),
         "total",
         LocalDate.of(2026, 5, 1),

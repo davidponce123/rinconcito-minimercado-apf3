@@ -21,36 +21,67 @@ public class OperationsController {
   private final pe.utp.rinconcito.dao.jdbc.OperationQueries queries;
   private final pe.utp.rinconcito.service.SaleSubmissionService submissions;
   private final SalesService sales;
+  private final pe.utp.rinconcito.dao.jdbc.SearchDao search;
   private final pe.utp.rinconcito.service.ReceiptSubmissionService receiving;
 
   public OperationsController(
       ProductDao products,
       pe.utp.rinconcito.dao.jdbc.OperationQueries queries,
       SalesService sales,
+      pe.utp.rinconcito.dao.jdbc.SearchDao search,
       pe.utp.rinconcito.service.ReceiptSubmissionService receiving,
       pe.utp.rinconcito.service.SaleSubmissionService submissions) {
     this.products = products;
     this.queries = queries;
     this.sales = sales;
+    this.search = search;
     this.receiving = receiving;
     this.submissions = submissions;
   }
 
   @GetMapping("/sales")
-  public String sales(Model model, Principal actor) {
-    model.addAttribute(
-        "items",
-        queries.sales(
+  public String sales(
+      Model model,
+      Principal actor,
+      @RequestParam(defaultValue = "") String q,
+      @RequestParam(defaultValue = "0") long category,
+      @RequestParam(required = false) LocalDate from,
+      @RequestParam(required = false) LocalDate to,
+      @RequestParam(defaultValue = "0") int page) {
+    q = pe.utp.rinconcito.dao.jdbc.SearchDao.text(q);
+    category = Math.max(0, category);
+    page = Math.max(0, page);
+    var result =
+        search.sales(
             actor.getName(),
-            actor instanceof pe.utp.rinconcito.domain.SessionUser u && u.isAdmin()));
+            actor instanceof pe.utp.rinconcito.domain.SessionUser u && u.isAdmin(),
+            q,
+            category,
+            from,
+            to,
+            page);
+    model.addAttribute("items", result.items());
+    model.addAttribute("more", result.more());
+    model.addAttribute("q", q);
+    model.addAttribute("category", category);
+    model.addAttribute("categories", products.categories());
+    model.addAttribute("from", from);
+    model.addAttribute("to", to);
+    model.addAttribute("page", page);
     return "sales";
   }
 
   @GetMapping("/sales/new")
   public String salesForm(Model m) {
     m.addAttribute("requestId", java.util.UUID.randomUUID());
-    m.addAttribute("products", products.all().stream().filter(p -> p.active()).toList());
     return "sale-form";
+  }
+
+  @GetMapping("/sales/products")
+  @ResponseBody
+  public List<java.util.Map<String, Object>> availableProducts(
+      @RequestParam(defaultValue = "") String q) {
+    return search.available(q);
   }
 
   @PostMapping("/sales")

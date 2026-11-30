@@ -32,11 +32,16 @@ public class JdbcProductDao implements ProductDao {
   /** Busca productos en el catálogo sin descargar mil filas en el navegador. */
   @Override
   public List<Product> page(String search, int limit, int offset) {
+    return page(search, 0, limit, offset);
+  }
+
+  @Override
+  public List<Product> page(String search, long category, int limit, int offset) {
     String pattern = pattern(search);
     return jdbc.query(
-        "SELECT p.id_producto,p.nombre,p.precio,c.nombre AS categoria,p.estado "
-            + "FROM producto p JOIN categoria c USING(id_categoria) "
-            + "WHERE p.nombre ILIKE ? ESCAPE '!' ORDER BY p.nombre LIMIT ? OFFSET ?",
+        "SELECT p.id_producto,p.nombre,p.precio,c.nombre AS categoria,p.estado FROM producto p JOIN"
+            + " categoria c USING(id_categoria) WHERE p.nombre ILIKE ? ESCAPE '!' AND (?=0 OR"
+            + " p.id_categoria=?) ORDER BY p.nombre,p.id_producto LIMIT ? OFFSET ?",
         (rs, n) ->
             new Product(
                 rs.getLong(1),
@@ -45,17 +50,27 @@ public class JdbcProductDao implements ProductDao {
                 rs.getString(4),
                 rs.getBoolean(5)),
         pattern,
+        category,
+        category,
         limit,
         offset);
   }
 
   @Override
   public long countMatching(String search) {
+    return countMatching(search, 0);
+  }
+
+  @Override
+  public long countMatching(String search, long category) {
     Long n =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM producto WHERE nombre ILIKE ? ESCAPE '!'",
+            "SELECT COUNT(*) FROM producto WHERE nombre ILIKE ? ESCAPE '!' AND (?=0 OR"
+                + " id_categoria=?)",
             Long.class,
-            pattern(search));
+            pattern(search),
+            category,
+            category);
     return n == null ? 0 : n;
   }
 

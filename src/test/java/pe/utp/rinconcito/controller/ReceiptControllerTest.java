@@ -38,6 +38,7 @@ class ReceiptControllerTest {
   }
 
   @MockitoBean ProductDao products;
+  @MockitoBean pe.utp.rinconcito.dao.jdbc.SearchDao search;
   @MockitoBean JdbcTemplate jdbc;
   @MockitoBean pe.utp.rinconcito.service.ReceiptSubmissionService receiving;
   @MockitoBean SalesService sales;

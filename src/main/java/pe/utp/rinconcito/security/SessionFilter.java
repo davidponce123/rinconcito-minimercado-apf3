@@ -118,7 +118,8 @@ public class SessionFilter extends OncePerRequestFilter {
 
   private boolean cashierAllowed(String path, String method) {
     return ((method.equals("GET") || method.equals("HEAD"))
-            && Set.of("/", "/dashboard", "/sales", "/sales/new", "/inventory").contains(path))
+            && Set.of("/", "/dashboard", "/sales", "/sales/new", "/sales/products", "/inventory")
+                .contains(path))
         || (method.equals("POST") && Set.of("/sales", "/logout").contains(path));
   }
 }

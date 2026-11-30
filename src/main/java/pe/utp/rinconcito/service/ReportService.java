@@ -32,6 +32,11 @@ public class ReportService {
 
   @Transactional(readOnly = true)
   public Report read(String type, LocalDate from, LocalDate to) {
+    return read(type, from, to, "", 0);
+  }
+
+  @Transactional(readOnly = true)
+  public Report read(String type, LocalDate from, LocalDate to, String q, long category) {
     if (!Set.of("inventory", "sales", "slow", "orders", "receipts").contains(type))
       throw new IllegalArgumentException("Reporte desconocido");
     LocalDate begin = from == null ? LocalDate.now().minusDays(30) : from,
@@ -46,35 +51,20 @@ public class ReportService {
         sheet = "Stock";
         headers = List.of("ID", "Producto", "Existencias", "Stock mínimo", "Reponer");
         keys = List.of("id", "nombre", "stock", "minimo", "reponer");
-        rows =
-            inventory.stock().stream()
-                .map(
-                    s ->
-                        Map.<String, Object>of(
-                            "id",
-                            s.productId(),
-                            "nombre",
-                            s.name(),
-                            "stock",
-                            s.quantity(),
-                            "minimo",
-                            s.minimum(),
-                            "reponer",
-                            s.needsReorder() ? "SÍ" : "NO"))
-                .toList();
+        rows = dao.filtered(type, begin, end, q, category);
       }
       case "sales" -> {
         sheet = "Ventas pagadas";
         headers = List.of("Venta", "Fecha de pago", "Forma de pago", "Total S/");
         keys = List.of("id_venta", "fecha_pago", "tipo_pago", "total");
-        rows = dao.sales(begin, end);
+        rows = dao.filtered(type, begin, end, q, category);
         money = "total";
       }
       case "slow" -> {
         sheet = "Baja rotación";
         headers = List.of("ID", "Producto", "Stock", "Días sin salida", "Valor estimado S/");
         keys = List.of("id_producto", "nombre", "stock_actual", "dias", "valor_estimado");
-        rows = dao.slow();
+        rows = dao.filtered(type, begin, end, q, category);
         money = "valor_estimado";
       }
       case "orders" -> {
@@ -99,7 +89,7 @@ public class ReportService {
                 "precio",
                 "subtotal",
                 "estado");
-        rows = dao.orders(begin, end);
+        rows = dao.filtered(type, begin, end, q, category);
         money = "subtotal";
       }
       default -> {
@@ -126,7 +116,7 @@ public class ReportService {
                 "costo",
                 "subtotal",
                 "estado");
-        rows = dao.receipts(begin, end);
+        rows = dao.filtered(type, begin, end, q, category);
         money = "subtotal";
       }
     }

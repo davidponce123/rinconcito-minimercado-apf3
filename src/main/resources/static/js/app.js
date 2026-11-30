@@ -4,9 +4,44 @@ function addRow(className) {
   const copy = template.cloneNode(true);
   copy.querySelectorAll('input').forEach(input => {if (input.type === 'number') input.value = ['cost', 'price'].includes(input.name) ? '' : '1'; else input.value = '';});
   copy.querySelectorAll('select').forEach(select => select.selectedIndex = 0);
+  const picker = copy.querySelector('.product-picker');
+  if (picker) {
+    picker.querySelector('select').replaceChildren(new Option('Escribe al menos 3 letras', ''));
+    picker.querySelector('.search-status').textContent = 'Busca por nombre; solo productos activos con stock.';
+  }
   document.querySelector('#lines').appendChild(copy);
   updateOrderTotal();
 }
+
+// Consulta acotada: espera al tecleo y descarta respuestas de búsquedas anteriores.
+const productSearches = new WeakMap();
+document.addEventListener('input', event => {
+  if (!event.target.matches('.product-search')) return;
+  const input = event.target;
+  const picker = input.closest('.product-picker');
+  const select = picker.querySelector('select');
+  const status = picker.querySelector('.search-status');
+  const previous = productSearches.get(input);
+  if (previous) { clearTimeout(previous.timer); previous.controller.abort(); }
+  const state = { controller: new AbortController() };
+  productSearches.set(input, state);
+  const q = input.value.trim();
+  select.replaceChildren(new Option('Selecciona un resultado', ''));
+  status.textContent = q.length < 3 ? 'Escribe al menos 3 letras.' : 'Buscando…';
+  if (q.length < 3) return;
+  state.timer = setTimeout(async () => {
+    try {
+      const response = await fetch('products?q=' + encodeURIComponent(q), {signal:state.controller.signal, headers:{Accept:'application/json'}});
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('search');
+      const products = await response.json();
+      if (productSearches.get(input) !== state || !input.isConnected) return;
+      products.forEach(p => select.add(new Option(`${p.name} · S/ ${Number(p.price).toFixed(2)} · Stock ${p.stock} · ${p.category}`, p.id)));
+      status.textContent = products.length ? `${products.length} resultados${products.length === 20 ? '; precisa el nombre para encontrar más' : ''}. Selecciona un producto.` : 'Sin productos disponibles con ese nombre.';
+    } catch (error) {
+      if (error.name !== 'AbortError' && productSearches.get(input) === state) status.textContent = 'No se pudo buscar. Reintenta o vuelve a iniciar sesión.';
+    }
+  }, 300);
+});
 function removeRow(button) {
   const group = button.closest('.line');
   if (!group || group.parentElement.children.length === 1) return;

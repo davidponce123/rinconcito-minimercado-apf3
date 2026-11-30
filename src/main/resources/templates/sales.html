@@ -28,55 +28,36 @@
             </div>
             <div class="alert success" th:if="${success}" th:text="${success}"></div>
             <div class="alert error" th:if="${error}" th:text="${error}"></div>
-            <div class="actions"><a th:href="@{/sales/new}" class="btn primary">＋ Nueva venta</a>
-                
-<form th:if="${isAdmin}"
-      method="get"
-      th:action="@{/reports}"
-      style="display:flex; gap:8px; align-items:end; flex-wrap:wrap;">
-
-    <input type="hidden" name="type" value="sales">
-
-    <label>
-        Desde
-        <input type="date" name="from">
-    </label>
-
-    <label>
-        Hasta
-        <input type="date" name="to">
-    </label>
-
-    <button class="btn" type="submit">
-        Ver reporte
-    </button>
-
-</form>
-
-            </div>
-            <section class="panel">
-                <h2>Últimas 100 ventas</h2>
+<div class="sales-toolbar"><a th:href="@{/sales/new}" class="btn primary">＋ Nueva venta</a><a th:if="${isAdmin}" class="btn" th:href="@{/reports(type='sales',q=${q},category=${category},from=${from},to=${to})}">Ver reporte</a></div>            <section class="panel">
+                <h2>Ventas registradas</h2>
+<form method="get" th:action="@{/sales}" class="report-filters sales-filters">
+<label>Nombre del producto<input type="search" name="q" maxlength="80" th:value="${q}" placeholder="Ejemplo: leche"></label>
+<label>Categoría<select name="category"><option value="0">Todas</option><option th:each="c:${categories}" th:value="${c.id}" th:selected="${c.id == category}" th:text="${c.name}"></option></select></label>
+<label>Desde<input type="date" name="from" th:value="${from}"></label>
+<label>Hasta<input type="date" name="to" th:value="${to}"></label>
+<button class="btn">Buscar ventas</button><a class="btn secondary" th:href="@{/sales}">Limpiar</a>
+</form><p class="hint">25 ventas por página. El nombre y la categoría buscan productos incluidos en la venta; el total corresponde a la venta completa.</p>
                 <table>
                     <thead>
                         <tr>
-                            <th>ID</th>
+                            <th th:if="${isAdmin}">Acciones</th><th>ID</th>
                             <th>Fecha de pago</th>
                             <th>Medio</th>
-                            <th>Total (S/)</th><th>Estado</th><th th:if="${isAdmin}">Administrar</th>
+                            <th>Total (S/)</th><th>Estado</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr th:each="s:${items}">
-                            <td th:text="${s.id_venta}"></td>
+                            <td th:if="${isAdmin}" class="sale-actions"><a class="btn mini" th:href="@{/sales/{id}/edit(id=${s.id_venta})}" th:text="${s.estado == 'ANULADA' ? 'Ver historial' : 'Anular venta'}"></a><a th:if="${s.estado != 'ANULADA'}" th:href="@{/sales/{id}/edit(id=${s.id_venta})}">Editar</a></td><td th:text="${s.id_venta}"></td>
                             <td th:text="${s.fecha_pago}"></td>
                             <td th:text="${s.tipo_pago}"></td>
-                            <td th:text="${s.total}"></td><td th:text="${s.estado}"></td><td th:if="${isAdmin}"><a th:href="@{/sales/{id}/edit(id=${s.id_venta})}">Editar / anular</a></td>
+                            <td th:text="${s.total}"></td><td th:text="${s.estado}"></td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(items)}">
-                            <td colspan="4" class="muted">Aún no hay ventas.</td>
+                            <td th:colspan="${isAdmin ? 6 : 5}" class="muted">No hay ventas para los filtros seleccionados.</td>
                         </tr>
                     </tbody>
-                </table>
+                </table><div class="actions"><a class="btn mini" th:if="${page > 0}" th:href="@{/sales(page=${page-1},q=${q},category=${category},from=${from},to=${to})}">← Anterior</a><span th:text="|Página ${page+1}|"></span><a class="btn mini" th:if="${more}" th:href="@{/sales(page=${page+1},q=${q},category=${category},from=${from},to=${to})}">Siguiente →</a></div>
             </section>
             <footer>Rinconcito Minimercado · Implementación académica APF3 · Seguridad y transacciones del lado del
                 servidor</footer>
